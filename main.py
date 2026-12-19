@@ -170,7 +170,7 @@ class AstroApp(App):
         self.header("Birth details", "Used only while the app is open. Nothing is saved or sent anywhere.")
         p = self.page
         self.f_name = p.add(field("Name (optional, for numerology)"))
-        self.f_date = p.add(field("Date of birth, e.g. 21-07-1998", "number"))
+        self.f_date = p.add(field("Date of birth, e.g. 21-07-1998", "datetime"))
         self.f_time = p.add(field("Time of birth, e.g. 6:10 PM"))
         self.f_place = p.add(field("Town of birth, e.g. Karkala or Mangaluru, Karnataka"))
         if self.person:
@@ -283,7 +283,7 @@ class AstroApp(App):
         self.header(leaf["q"], "A date makes the answer sharper. Leave it empty to scan the next 18 months.")
         p = self.page
         p.add(Text(leaf.get("ask_text", "Date that matters:"), color=MUTED, size=15))
-        f = p.add(field("Date, e.g. 15-01-2027", "number"))
+        f = p.add(field("Date, e.g. 15-01-2027", "datetime"))
         p.add(button("Answer", lambda: self.go(lambda: self.run_bg(
             "Answer", lambda: appcore.ask(self.person, leaf["id"], f.text, asked=asked))), primary=True))
         self.nav()
