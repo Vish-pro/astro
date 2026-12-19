@@ -1,0 +1,59 @@
+# Gochar (transit) results counted from natal Moon sign, with Vedha.
+# Source: Phaladeepika ch. 26 (Gochara), Sastri translation.
+# Checked 19 Dec 2026, house by house, against the wisdomlib text of the Sastri
+# translation (OCR, marked not proofread by the site):
+#   sloka 2  : good houses from Moon for each planet; Rahu and Ketu "like the Sun"
+#   slokas 3-8: Vedha house for each good house, and the two exemptions
+#   sloka 41 : a sign with more Ashtakavarga bindus gives good results even in 6, 8, 12
+# Result: Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn matched exactly.
+# Rahu and Ketu were wrong (we had Mars/Saturn houses 3, 6, 11); fixed to the Sun's.
+# Rule text below is our own wording.
+
+source: "Phaladeepika ch. 26, sloka 2 (good houses), slokas 3-8 (Vedha), sloka 41 (Ashtakavarga)"
+verified: true    # against an OCR copy; recheck sloka numbers against a printed edition
+
+# good: houses from natal Moon where the transit gives good results
+# vedha: for each good house, the house whose occupant cancels it (by position in list)
+# No Vedha between Sun and Saturn, or between Moon and Mercury.
+planets:
+  Sun:     {good: [3, 6, 10, 11], vedha: [9, 12, 4, 5], weight: 1.0}
+  Moon:    {good: [1, 3, 6, 7, 10, 11], vedha: [5, 9, 12, 2, 4, 8], weight: 1.0}
+  Mars:    {good: [3, 6, 11], vedha: [12, 9, 5], weight: 1.5}
+  Mercury: {good: [2, 4, 6, 8, 10, 11], vedha: [5, 3, 9, 1, 8, 12], weight: 1.0}
+  Jupiter: {good: [2, 5, 7, 9, 11], vedha: [12, 4, 3, 10, 8], weight: 2.0}
+  Venus:   {good: [1, 2, 3, 4, 5, 8, 9, 11, 12], vedha: [8, 7, 1, 10, 9, 5, 11, 3, 6], weight: 1.0}
+  Saturn:  {good: [3, 6, 11], vedha: [12, 9, 5], weight: 2.0}
+  Rahu:    {good: [3, 6, 10, 11], vedha: [9, 12, 4, 5], weight: 1.5}   # sl. 2: like the Sun
+  Ketu:    {good: [3, 6, 10, 11], vedha: [9, 12, 4, 5], weight: 1.5}   # sl. 2: like the Sun
+
+vedha_exempt:
+  - [Sun, Saturn]
+  - [Moon, Mercury]
+
+# Meaning of each house from Moon when the transit is good / hard. Our wording.
+house_good:
+  1: "steady health and a good mood"
+  2: "money and family matters"
+  3: "effort paying off, courage, short trips and messages"
+  4: "comfort at home and peace of mind"
+  5: "clear thinking, plans and studies"
+  6: "the upper hand over rivals, debts and illness"
+  7: "partner, clients and agreements"
+  8: "handling hidden or delayed matters"
+  9: "luck and support from elders and teachers"
+  10: "work, status and recognition"
+  11: "gains, income and wishes fulfilled"
+  12: "rest, and spending on good things"
+house_hard:
+  1: "health and mood; tiredness"
+  2: "money worries, family friction or harsh words"
+  3: "wasted effort or mix-ups in messages"
+  4: "unease at home, or trouble with comforts and vehicles"
+  5: "muddled judgement, worry over plans or children"
+  6: "rivals, debts or health routines"
+  7: "friction with partner or clients"
+  8: "obstacles, delays and hidden problems"
+  9: "luck running thin, friction with elders"
+  10: "pressure at work or with superiors"
+  11: "gains slowing down"
+  12: "expenses, losses and poor sleep"

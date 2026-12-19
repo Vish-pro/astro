@@ -1,0 +1,114 @@
+# Transit -> everyday scene rules. Own words. Houses are counted from the natal Moon sign,
+# the basis the yearly-forecast teaching uses (V49 0:23). Each window runs from one ingress or
+# station to the next (V49 9:13: "built on the transits, not on the calendar").
+# src: V49 = teaching video (timestamp); CL = classical gochara result (Phaladeepika ch.26 gist), own words.
+# good: classical verdict for that planet in that house from the Moon (true / false / mixed).
+# notable: for fast planets (Sun, Mercury, Venus) only notable entries reach the report.
+version: 1
+basis: moon_sign
+sources:
+  V49: "2027 Yearly Horoscope: Mesh, Vrishabh, Mithun, Kark (Astro Arun Pandit channel, premiered 8 Dec 2026, CYjlF62ejU0)"
+  CL: "Classical transit results from the Moon (Phaladeepika ch.26; Brihat Samhita gochara), summarised"
+keep_out: "No death, serious illness, family illness, pregnancy or legal-verdict claims. Mild self-care scenes (dental, eye, stomach check) are allowed and worded as care points."
+wording: "Write each scene as a likely situation ('may', 'likely'), never as a certainty."
+planets:
+  Mars:
+    1:  {good: false, src: CL, scenes: ["Short temper and rushing; small cuts or heat issues if careless", "Energy high but friction with people close to you"]}
+    2:  {good: false, src: "V49 43:57", scenes: ["Sharp arguments at home about money", "Mouth ulcers, tooth pain or a dental procedure such as a root canal", "Keep every money deal in writing; verbal promises are unreliable now"], care: "Cut spicy and very hot food; speak softly at home"}
+    3:  {good: true, src: "V49 45:10", scenes: ["Courage rises; you decide to start your own side work", "Plans or a joint venture with siblings or cousins", "Good time to buy a phone, laptop or other work gadget"]}
+    4:  {good: false, src: "V49 47:14", scenes: ["Home repairs, renovation or gadget repairs", "Buying furniture or talk of property", "Small friction at home; guests arrive", "An adventure activity on a trip (keep safety in mind)"]}
+    5:  {good: false, src: "V49 48:04", scenes: ["Avoid lending money to friends", "Avoid speculation or F&O trades on gut feeling", "An old friend may let you down or drift away"]}
+    6:  {good: true, src: "V49 48:26", scenes: ["Opponents go quiet; old disputes tilt your way", "You win against competition", "You feel motivated to clear or restructure debts"]}
+    7:  {good: false, src: "V49 49:10", scenes: ["Terms with spouse or business partner get re-set", "Keep your voice low in disagreements"]}
+    8:  {good: false, src: "V49 49:15", scenes: ["Avoid driving yourself late at night or when tired", "Hidden costs or paperwork surprises"]}
+    9:  {good: false, src: CL, scenes: ["Differences with a father figure, teacher or boss", "A planned long trip may get delayed"]}
+    10: {good: mixed, src: CL, scenes: ["Heavy push at work; you take charge of a tough task", "Friction with authority if you force things"]}
+    11: {good: true, src: CL, scenes: ["Gains arrive through effort; a pending payment comes in", "Elder sibling or friend circle helps"]}
+    12: {good: false, src: CL, scenes: ["Unplanned expenses; travel or hospital-style queues", "Sleep may be disturbed; avoid late nights"]}
+  Jupiter:
+    1:  {good: false, src: CL, scenes: ["You feel restless in your usual place; thoughts of change", "Weight or diet needs attention"]}
+    2:  {good: true, src: "V49 43:23", scenes: ["Your focus turns to saving; a savings or investment habit starts", "Family support and good food at home"], note: "Money may not flow yet even as the saving mindset starts"}
+    3:  {good: mixed, src: "V49 46:08", scenes: ["Short trips and new contacts", "Results need steady effort; nothing comes on its own"]}
+    4:  {good: false, src: "V49 6:08", scenes: ["Property, house or vehicle purchase becomes possible", "Check papers twice before signing"]}
+    5:  {good: true, src: CL, scenes: ["Good advice and ideas flow", "Studies, courses and creative work go well", "Good news connected with children or students"]}
+    6:  {good: false, src: CL, scenes: ["Workload and small disputes at work", "Watch diet and loans"]}
+    7:  {good: true, src: CL, scenes: ["Partnerships and marriage matters move forward", "A helpful advisor or partner appears"]}
+    8:  {good: false, src: CL, scenes: ["Delays and hidden worries; inheritance or insurance paperwork", "Keep health check-ups routine"]}
+    9:  {good: true, src: CL, scenes: ["Luck supports you; blessings from elders and teachers", "Pilgrimage or long-distance travel"]}
+    10: {good: false, src: CL, scenes: ["Change of role or job pressure", "Don't quit without the next thing in hand"]}
+    11: {good: true, src: CL, scenes: ["Gains, recognition and a wish fulfilled", "Friends and seniors open doors"]}
+    12: {good: false, src: CL, scenes: ["Spending on good causes, travel or family events", "Spiritual interest grows"]}
+  Saturn:
+    1:  {good: false, src: "V49 6:31", scenes: ["The real test of the year: tiredness, boredom with routine", "Decisions come slowly; feeling unappreciated", "Keep improving what already runs; give your body time"]}
+    2:  {good: false, src: CL, scenes: ["Tight family budget; careful speech needed", "Dental or eye care may be due"]}
+    3:  {good: true, src: CL, scenes: ["Steady courage and hard work pay off", "Good for long projects started now"]}
+    4:  {good: false, src: CL, scenes: ["Pressure around home, mother or property matters", "Old vehicle or appliance needs attention"]}
+    5:  {good: false, src: CL, scenes: ["Worry over plans, studies or children's matters", "Avoid speculation"]}
+    6:  {good: true, src: CL, scenes: ["You beat competition through persistence", "Old debts and disputes settle"]}
+    7:  {good: false, src: CL, scenes: ["Partnerships need patience; renegotiate calmly", "Long work travel"]}
+    8:  {good: false, src: CL, scenes: ["Slow, heavy phase; paperwork and delays", "Look after back and joints"]}
+    9:  {good: false, src: CL, scenes: ["Luck feels slow; elders need support", "Long travel for duty"]}
+    10: {good: mixed, src: "V49 49:00", scenes: ["Workload stays heavy; responsibility grows", "Lock in what you have gained in writing"]}
+    11: {good: true, src: "V49 46:08", scenes: ["Reward for 2-3 years of effort: promotion, big client or a second income", "Gains come with tiredness; protect sleep"]}
+    12: {good: false, src: "V49 7:46", scenes: ["An expensive home machine or gadget breaks and costs money", "Insure costly appliances and the vehicle"]}
+  Rahu:
+    1:  {good: false, src: CL, scenes: ["Restless mind and new obsessions; image changes"]}
+    2:  {good: false, src: CL, scenes: ["Unusual food habits; speech can mislead or be misread"]}
+    3:  {good: true, src: CL, scenes: ["Bold moves, media and social reach grow"]}
+    4:  {good: false, src: CL, scenes: ["Unrest at home; thoughts of shifting house"]}
+    5:  {good: false, src: CL, scenes: ["Temptation to gamble or speculate"]}
+    6:  {good: true, src: CL, scenes: ["You outsmart competition; debts managed"]}
+    7:  {good: false, src: CL, scenes: ["Unusual people enter partnerships; check intentions"]}
+    8:  {good: false, src: "V49 49:58", scenes: ["A close friend's or partner's secret comes out; the test is how long you react", "Interest in astrology, tarot or numerology grows", "Stomach and gut need care; constipation-type issues"]}
+    9:  {good: false, src: CL, scenes: ["Doubts about advisors or beliefs; foreign links"]}
+    10: {good: mixed, src: "V49 5:16", scenes: ["Shortcuts and extra-commission offers at work: stay honest or risk exposure", "Foreign clients or online work grows"]}
+    11: {good: true, src: CL, scenes: ["Sudden gains through networks"]}
+    12: {good: false, src: CL, scenes: ["Foreign travel or hidden expenses; sleep issues"]}
+  Ketu:
+    1:  {good: false, src: CL, scenes: ["Detached mood; you question your direction"]}
+    2:  {good: false, src: "V49 50:57", scenes: ["A visit to the dentist", "You go off a childhood favourite food, or a doctor advises against it", "Eating habits change; sweets drop"]}
+    3:  {good: true, src: CL, scenes: ["Quiet courage; you finish tasks others drop"]}
+    4:  {good: false, src: CL, scenes: ["Home feels less comfortable; small repairs"]}
+    5:  {good: false, src: CL, scenes: ["Confusion in plans or studies"]}
+    6:  {good: true, src: CL, scenes: ["Hidden opponents fade"]}
+    7:  {good: false, src: CL, scenes: ["Distance or misunderstanding with partner; give space"]}
+    8:  {good: false, src: CL, scenes: ["Sudden changes; research and occult interest"]}
+    9:  {good: false, src: CL, scenes: ["Change of beliefs or teacher"]}
+    10: {good: false, src: CL, scenes: ["Lack of interest in current work"]}
+    11: {good: true, src: CL, scenes: ["Gains from old contacts"]}
+    12: {good: mixed, src: CL, scenes: ["Spiritual retreats; spending on travel"]}
+  Sun:
+    2:  {good: false, notable: true, src: "V49 47:39", scenes: ["A family money decision, or your advice is asked on one", "Time for an eye check-up"]}
+    3:  {good: true, src: CL, scenes: ["Confidence and quick wins"]}
+    4:  {good: false, notable: true, src: "V49 47:56", scenes: ["Spending on the car or a home machine; it may sit at the service centre for days"]}
+    6:  {good: true, src: CL, scenes: ["Win against rivals"]}
+    10: {good: true, notable: true, src: CL, scenes: ["Recognition from seniors; good time to ask"]}
+    11: {good: true, notable: true, src: CL, scenes: ["Gains and support from people in power"]}
+    12: {good: false, src: CL, scenes: ["Low energy; expenses"]}
+  Venus:
+    1:  {good: true, notable: true, src: "V49 46:49", scenes: ["You want a new look: wardrobe, hair or style change", "Proposals or relationship talk for singles"]}
+    4:  {good: true, notable: true, src: "V49 47:56", scenes: ["Spending on the vehicle or a home appliance"]}
+    5:  {good: true, notable: true, src: "V49 48:46", scenes: ["A message from an old love may come; reply thoughtfully", "Romance and creative ideas"]}
+    10: {good: false, notable: true, src: "V49 44:37", scenes: ["Praise at office; your name comes up for a new role", "A female colleague or friend speaks up for you"]}
+    11: {good: true, notable: true, src: CL, scenes: ["Gains through women, art or luxury items"]}
+  Mercury:
+    4:  {good: true, notable: true, src: "V49 52:03", scenes: ["Memory and focus peak; hard topics become easy", "Good results for exams and study"]}
+retro:
+  Mercury:
+    src: "V49 45:36, 49:23, 43:40"
+    any: ["Plans get re-done and trips re-dated", "A message, mail or text reaches the wrong person or is misread", "Good for revising, study or a new course; avoid big decisions"]
+    houses:
+      8: ["Sudden paperwork: in-laws, insurance, a medical report, a tax notice, a loan file or a bank KYC letter"]
+      9: ["You hunt for an old document such as ID, passport or visa papers"]
+  Jupiter_direct:
+    src: "V49 44:30"
+    scenes: ["Money or work that was stuck starts moving"]
+combos:
+  - id: GOLDEN_WINDOW
+    src: "V49 46:08"
+    when: "Saturn in the 11th from the Moon while Jupiter occupies or aspects the 11th"
+    scenes: ["Best window of the year: promotion, a big client or a second income may arrive suddenly", "Keep it quiet until it is done"]
+  - id: SATURN_RETURNS_BACK
+    src: "V49 49:00"
+    when: "Saturn moves back into the previous sign"
+    scenes: ["Workload or old matters from the earlier phase return; secure your gains in writing before this date"]

@@ -1,0 +1,18 @@
+# Tradition module: only rules with a named source. Our own wording.
+# Natal (birth chart) rules: none found yet for Brahma Rakshasa or Nakshatra Yakshini.
+# Add a rule here only with its book, chapter and verse.
+
+natal: []
+
+prashna:
+  - id: PM_18_60
+    topic: children
+    name: "Curse connected with Brahmins (as cause of loss of children)"
+    condition_text: "Lagna, 5th house and Jupiter weak; Jupiter or Venus joined by a malefic"
+    source: "Prasna Marga, Part 2, ch. XVIII (Santhana Prasna), st. 60-61, quoting Prasna Sangraha (B.V. Raman tr.)"
+    applies_to: "a question chart cast when the question is asked, not a birth chart"
+    weak_means: "below the BPHS Shadbala requirement (engine's interpretation of 'weak')"
+    source_verified: true
+
+leads_not_yet_encoded:
+  - "Prasna Marga, Part 1, ch. XV, sections 160-173: ghosts, categories of spirits, planets favouring spirits (Gulika, Rahu, Arudha). Exact verses not yet read."

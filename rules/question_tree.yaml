@@ -1,0 +1,502 @@
+# Question tree: main topic -> subtopic -> guided question. Own words. Template text only, no AI.
+#
+# How a question is judged (jyotish/questions.py):
+#   promise  - natal strength of the main house, its lord and occupants (BPHS bhava rules)
+#   kp       - KP cusp sub-lord of the main house: signifies yes-houses or no-houses
+#   dasha    - running major / sub / sub-sub period lords linked to the question's houses or karaka
+#   transit  - Saturn-Jupiter double transit on the main house or its lord (next 18 months),
+#              or, when the person gives an event date, the transits and Moon on that date
+#   prashna  - chart of the moment of asking (Moon position, Lagna lord to question lord)
+#
+# Fields (subtopic gives defaults, a question may override any of them):
+#   base   house taken as the first house when the question is about another person
+#          (3 sibling, 4 mother, 5 child, 7 spouse/partner, 9 father); houses below count from it
+#   main   the house the question is about;  give / deny  houses that give or deny it (not yes/no: YAML reads those as true/false)
+#   karaka natural significator planets;  kind  yesno (default) or when (asks for timing)
+#   who    words naming the other person; a question about someone else is picked only if one appears
+#   ask    optional follow-up the engine asks: event (date of the interview, hearing, result ...)
+#   src    KP = KP horary house groups (K.S. Krishnamurti, KP Readers);
+#          BH = house meanings in Brihat Parashara Hora Shastra, grouped by the engine
+#   y / n  sentence used for a favourable / unfavourable verdict
+# Left out on purpose: conception and pregnancy, serious illness or recovery, death or longevity of
+# anyone, gambling and speculative trading. The engine replies that it does not answer these.
+version: 1
+leave_out_words: [pregnan, conceive, baby, cancer, surgery, death, die, dying, lottery, betting, gamble, intraday, trading]
+leave_out_text: "This engine does not answer questions about pregnancy, serious illness, death or gambling."
+
+categories:
+  career:
+    title: Job and career
+    words: [job, career, work, office, company, employ]
+    subs:
+      getting_a_job:
+        title: Getting a job
+        main: 10
+        give: [2, 6, 10, 11]
+        deny: [1, 5, 9]
+        karaka: [Saturn, Sun, Mercury]
+        ask: event
+        ask_text: "When do you expect the result? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: first_job, q: "Will I get my first job soon?", w: [first job, fresher, campus, placement], y: "A first job is likely", n: "The first job may take longer than hoped"}
+          - {id: job_after_gap, q: "Will I get a job after my career gap?", w: [gap, break, unemployed, jobless, restart], y: "A return to work is likely", n: "The return to work may need more time and effort"}
+          - {id: applied_job, q: "I have applied for a job. Will I get it?", w: [applied, application, apply], y: "This application is likely to work out", n: "This application may not go through"}
+          - {id: govt_job, q: "Will I get a government job?", w: [government, govt, sarkari, psu, public sector], karaka: [Sun, Saturn], y: "A government post is likely", n: "A government post looks hard in this period"}
+          - {id: job_this_year, q: "Will I get a job this year?", w: [this year], y: "A job is likely within the window shown", n: "A job may not come this year"}
+          - {id: when_job, q: "When will I get a job?", w: [when will i get a job], kind: when, y: "The window below is the likeliest time", n: "No strong window in the next 18 months"}
+      interview_selection:
+        title: Interview and selection
+        main: 6
+        give: [2, 6, 10, 11]
+        deny: [5, 8, 12]
+        karaka: [Mercury, Saturn]
+        ask: event
+        ask_text: "When is the interview or the result? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: interview_call, q: "Will I get an interview call?", w: [interview call, shortlist, call letter], main: 3, give: [3, 6, 11], y: "An interview call is likely", n: "The call may be slow to come"}
+          - {id: clear_interview, q: "Will I clear the interview?", w: [clear interview, crack interview, pass interview, interview], y: "The interview is likely to go your way", n: "The interview may not go your way this time"}
+          - {id: selected, q: "Will I be selected after the interview?", w: [selected, selection, final round, shortlisted], main: 10, y: "Selection is likely", n: "Selection looks uncertain"}
+          - {id: offer_letter, q: "Will I get the offer letter?", w: [offer letter, offer], main: 10, y: "The offer is likely to come through", n: "The offer may be delayed or not come"}
+          - {id: joining, q: "Will the joining go smoothly?", w: [joining, join date, onboarding], main: 10, give: [2, 6, 10, 11, 3], y: "Joining is likely to go smoothly", n: "Expect delays or changes around joining"}
+      changing_job:
+        title: Changing or leaving a job
+        main: 10
+        give: [2, 5, 6, 9, 11]
+        deny: [8, 12]
+        karaka: [Saturn, Mercury]
+        ask: event
+        ask_text: "Any date that matters (resignation, new offer)? Leave blank if none."
+        src: KP
+        questions:
+          - {id: switch_job, q: "Will I be able to switch to a better job?", w: [switch, change job, new job, better job, move job], y: "A move to a better job is likely", n: "A move now may not improve things"}
+          - {id: resign_now, q: "Is this a good time to resign?", w: [resign, quit, leave job, notice period], y: "The timing for leaving looks supportive", n: "It is better to hold on for now"}
+          - {id: transfer, q: "Will I get a transfer?", w: [transfer, relocation, posting], main: 3, give: [3, 10, 12], deny: [4, 11], y: "A transfer is likely", n: "A transfer looks unlikely for now"}
+          - {id: role_change, q: "Will I get a new role in the same company?", w: [new role, internal, department, team change], give: [2, 3, 6, 10, 11], deny: [5, 8, 12], y: "An internal move is likely", n: "An internal move looks slow"}
+      growth_and_pay:
+        title: Promotion and pay
+        main: 10
+        give: [2, 6, 10, 11]
+        deny: [5, 8, 12]
+        karaka: [Sun, Jupiter, Saturn]
+        ask: event
+        ask_text: "When is the appraisal or decision? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: promotion, q: "Will I get a promotion?", w: [promotion, promote, promoted, designation], y: "A promotion is likely", n: "The promotion may be delayed"}
+          - {id: hike, q: "Will I get the salary hike I want?", w: [hike, increment, raise, appraisal], main: 11, y: "A good hike is likely", n: "The hike may be smaller than hoped"}
+          - {id: salary_approved, q: "Will my expected salary be approved?", w: [expected salary, ctc, package, negotiat, approve salary], main: 2, give: [2, 6, 11], y: "The pay you asked for is likely to be approved", n: "Expect a counter offer below your ask"}
+          - {id: bonus, q: "Will I get a good bonus or incentive?", w: [bonus, incentive, variable pay], main: 11, give: [2, 6, 11], y: "A good bonus is likely", n: "The bonus may be modest"}
+          - {id: recognition, q: "Will my work be recognised?", w: [recogni, award, appreciat, credit], give: [6, 10, 11], y: "Recognition is likely", n: "Recognition may be slow; keep a record of your work"}
+      job_stability:
+        title: Job security and workplace
+        main: 10
+        give: [2, 6, 10, 11]
+        deny: [5, 8, 9, 12]
+        karaka: [Saturn]
+        src: KP
+        questions:
+          - {id: job_safe, q: "Will my job stay safe?", w: [layoff, lay off, job safe, fired, terminat, job security], y: "The job looks secure", n: "This is a time to keep options open"}
+          - {id: probation, q: "Will I be confirmed after probation?", w: [probation, confirm, permanent], y: "Confirmation is likely", n: "Confirmation may be delayed"}
+          - {id: boss_issue, q: "Will the problem with my boss settle?", w: [boss, manager, senior, superior], give: [3, 6, 11], deny: [8, 12], y: "The issue is likely to settle", n: "The issue may continue; keep things in writing"}
+          - {id: office_politics, q: "Will the trouble at work end?", w: [politics, colleague, workplace, harass], give: [6, 11], deny: [8, 12], y: "Things are likely to calm down", n: "The trouble may last a while"}
+
+  business:
+    title: Business and own practice
+    words: [business, startup, practice, firm, shop, venture, client]
+    subs:
+      starting:
+        title: Starting a business or practice
+        main: 7
+        give: [2, 7, 10, 11]
+        deny: [6, 8, 12]
+        karaka: [Mercury, Jupiter]
+        ask: event
+        ask_text: "Planned start date? (date, or leave blank)"
+        src: BH
+        questions:
+          - {id: start_business, q: "Will my new business succeed?", w: [start business, new business, startup, succeed], y: "The new business is likely to do well", n: "The business may struggle early; start small"}
+          - {id: start_time, q: "Is this a good time to start my business?", w: [good time to start my business, good time to start a business, launch, open, business], y: "The timing looks supportive", n: "A later start looks better"}
+          - {id: own_practice, q: "Will my own professional practice grow?", w: [own practice, my practice, consult], main: 10, y: "The practice is likely to grow", n: "Growth may be slow; build steadily"}
+          - {id: side_business, q: "Will my side business work out?", w: [side business, side hustle, part time business], main: 11, give: [3, 7, 11], y: "The side business is likely to work out", n: "The side business may stay small for now"}
+      partners:
+        title: Partners and deals
+        main: 7
+        give: [3, 7, 11]
+        deny: [6, 8, 12]
+        karaka: [Venus, Mercury]
+        ask: event
+        ask_text: "Date of the meeting or signing? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: partnership, q: "Will this partnership work well?", w: [partner, partnership, joint venture, co-founder], y: "The partnership is likely to work", n: "The partnership needs clear written terms"}
+          - {id: deal_close, q: "Will this deal close?", w: [deal, close, agreement, contract], y: "The deal is likely to close", n: "The deal may not close as planned"}
+          - {id: tender, q: "Will I win the tender or contract?", w: [tender, bid, contract win, rfp], give: [6, 7, 11], deny: [8, 12], y: "Winning the bid is likely", n: "The bid may go elsewhere"}
+          - {id: new_client, q: "Will I get this client?", w: [client, customer, account, mandate], give: [2, 7, 10, 11], y: "Getting this client is likely", n: "This client may not sign now"}
+          - {id: investor, q: "Will I get funding or an investor?", w: [funding, investor, raise money, capital], main: 11, give: [2, 7, 11, 8], deny: [6, 12], y: "Funding is likely", n: "Funding may be hard this period"}
+      growth:
+        title: Profit and growth
+        main: 11
+        give: [2, 7, 10, 11]
+        deny: [5, 8, 12]
+        karaka: [Jupiter, Mercury]
+        src: BH
+        questions:
+          - {id: profit, q: "Will my business make a profit?", w: [profit, make profit, margin, earnings], y: "Profit is likely", n: "Profit may be thin; watch costs"}
+          - {id: expansion, q: "Will the expansion or new branch succeed?", w: [expand, expansion, branch, new location, scale], give: [3, 7, 10, 11], y: "The expansion is likely to work", n: "Expansion now carries risk"}
+          - {id: recover_loss, q: "Will the business recover from losses?", w: [loss, recover, slump, slow], y: "Recovery is likely", n: "Recovery may take longer"}
+          - {id: client_payment, q: "Will my client pay the pending amount?", w: [payment, pending, outstanding, receivable, dues, client pay, pay], main: 6, give: [2, 6, 11], y: "The payment is likely to come", n: "The payment may be delayed; follow up in writing"}
+
+  money:
+    title: Money and finance
+    words: [money, finance, financial, savings, wealth, income]
+    subs:
+      income:
+        title: Income and savings
+        main: 2
+        give: [2, 6, 11]
+        deny: [5, 8, 12]
+        karaka: [Jupiter, Venus]
+        src: KP
+        questions:
+          - {id: money_improve, q: "Will my money situation improve?", w: [money improve, financial condition, better money, finances], y: "Money is likely to improve", n: "Money may stay tight for a while"}
+          - {id: second_income, q: "Will I get a second source of income?", w: [second income, extra income, passive income, additional income], main: 11, give: [2, 3, 11], y: "A second income is likely", n: "A second income may take time"}
+          - {id: savings, q: "Will I be able to save money?", w: [save, saving], give: [2, 11], deny: [8, 12], y: "Saving is likely to get easier", n: "Spending may run ahead of saving"}
+          - {id: when_money, q: "When will my money improve?", w: [when will my money], kind: when, y: "The window below is the likeliest time", n: "No strong window in the next 18 months"}
+      loans:
+        title: Loans and debts
+        main: 6
+        give: [2, 6, 11]
+        deny: [8, 12]
+        karaka: [Saturn, Mars]
+        ask: event
+        ask_text: "When is the loan decision or due date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: loan_approved, q: "Will my loan be approved?", w: [loan, approval, sanction, home loan, mortgage], y: "Loan approval is likely", n: "The loan may face delays or conditions"}
+          - {id: clear_debt, q: "Will I be able to clear my debts?", w: [debt, repay, clear loan, emi], main: 12, give: [2, 5, 11, 12], deny: [6, 8], y: "Clearing the debt is likely", n: "Clearing the debt may take longer"}
+          - {id: lent_money, q: "Will I get back the money I lent?", w: [lent, money i lent, borrowed from me, give back, return my money, pay back], give: [2, 6, 11], deny: [5, 8, 12], y: "The money is likely to come back", n: "Recovery may be slow"}
+      claims_and_tax:
+        title: Claims, refunds and tax
+        main: 8
+        give: [2, 8, 11]
+        deny: [5, 12]
+        karaka: [Saturn, Jupiter]
+        src: BH
+        questions:
+          - {id: insurance_claim, q: "Will my insurance claim be paid?", w: [insurance, claim], y: "The claim is likely to be paid", n: "The claim may be delayed or cut"}
+          - {id: refund, q: "Will I get my refund?", w: [refund, tax refund, deposit back], main: 11, give: [2, 6, 11], y: "The refund is likely", n: "The refund may be delayed"}
+          - {id: inheritance_share, q: "Will I get my share of family money?", w: [inherit, family money, ancestral money], y: "Your share is likely to come", n: "The share may be delayed or disputed"}
+      investments:
+        title: Long-term investments
+        main: 5
+        give: [2, 5, 11]
+        deny: [8, 12]
+        karaka: [Jupiter, Mercury]
+        src: KP
+        note: "A chart reading, not investment advice."
+        questions:
+          - {id: investment_gain, q: "Will this long-term investment give good returns?", w: [investment, invest, mutual fund, returns, gold], y: "Good returns are likely over time", n: "Returns may disappoint in this period"}
+          - {id: invest_time, q: "Is this a good time to make a big investment?", w: [good time to invest, big investment], y: "The timing looks supportive", n: "Waiting looks wiser"}
+
+  property:
+    title: Property and vehicles
+    words: [property, house, home, flat, land, plot, site, vehicle]
+    subs:
+      buying:
+        title: Buying property
+        main: 4
+        give: [4, 11, 12]
+        deny: [3, 8]
+        karaka: [Mars, Saturn, Venus]
+        ask: event
+        ask_text: "Planned registration or booking date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: buy_house, q: "Will I be able to buy a house or flat?", w: [buy house, buy flat, buy home, buy a flat, buy a house, flat, apartment, house, own house, buy property], y: "Buying a home is likely", n: "Buying may need more time"}
+          - {id: buy_land, q: "Will I be able to buy land?", w: [land, plot, site, acre], y: "Buying land is likely", n: "The land deal may stall"}
+          - {id: this_deal, q: "Will this property deal go through?", w: [this property, deal go through, registration], y: "The deal is likely to go through", n: "The deal may face hurdles; check papers"}
+          - {id: when_house, q: "When will I own a house?", w: [when will i own, when will i buy, own a house, flat, house, home], kind: when, y: "The window below is the likeliest time", n: "No strong window in the next 18 months"}
+      selling_renting:
+        title: Selling or renting out
+        main: 3
+        give: [3, 10, 11]
+        deny: [4, 12]
+        karaka: [Mars, Mercury]
+        ask: event
+        ask_text: "Any date fixed with the buyer or tenant? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: sell_property, q: "Will I be able to sell my property?", w: [sell, sale, selling, buyer], y: "A sale is likely", n: "The sale may be slow"}
+          - {id: good_price, q: "Will I get a good price for my property?", w: [good price, right price, valuation], give: [3, 10, 11, 2], y: "A fair price is likely", n: "Offers may come in below your ask"}
+          - {id: tenant, q: "Will I find a good tenant?", w: [tenant, rent out, rental, lease out], main: 4, give: [4, 6, 11], deny: [8, 12], y: "A good tenant is likely", n: "Finding a tenant may take time"}
+      building:
+        title: Building and renovation
+        main: 4
+        give: [4, 11]
+        deny: [3, 8, 12]
+        karaka: [Mars, Saturn]
+        src: BH
+        questions:
+          - {id: construction, q: "Will the house construction finish smoothly?", w: [construction, house construction, build, building], y: "Construction is likely to finish well", n: "Expect delays and cost overruns"}
+          - {id: renovation, q: "Is this a good time to renovate?", w: [renovat, interior, repair house], y: "The timing looks supportive", n: "A later start looks better"}
+          - {id: ancestral_property, q: "Will I get my share of the ancestral property?", w: [ancestral, family property, partition, share of property], give: [4, 8, 11], deny: [3, 12], y: "Your share is likely to come", n: "The share may be delayed or disputed"}
+      vehicles:
+        title: Vehicles
+        main: 4
+        give: [4, 11, 12]
+        deny: [3, 8]
+        karaka: [Venus]
+        src: KP
+        questions:
+          - {id: buy_vehicle, q: "Will I buy a vehicle soon?", w: [car, bike, scooter, vehicle, buy a car], y: "A vehicle purchase is likely", n: "The purchase may wait"}
+          - {id: vehicle_time, q: "Is this a good time to buy a vehicle?", w: [good time to buy a car, good time to buy vehicle], y: "The timing looks supportive", n: "A later date looks better"}
+
+  marriage:
+    title: Marriage
+    words: [marriage, marry, married, wedding, spouse, husband, wife, shaadi, rishta]
+    subs:
+      timing:
+        title: When and whether
+        main: 7
+        give: [2, 7, 11]
+        deny: [1, 6, 10]
+        karaka: [Venus, Jupiter]
+        src: KP
+        questions:
+          - {id: when_marry, q: "When will I get married?", w: [when will i get married, when will i marry, marriage timing], kind: when, y: "The window below is the likeliest time", n: "No strong window in the next 18 months"}
+          - {id: marry_this_year, q: "Will I get married this year?", w: [married this year, marriage this year, married, marry, marriage, get married], y: "Marriage this year is likely", n: "Marriage may come later than this year"}
+          - {id: wedding_smooth, q: "Will the wedding go smoothly?", w: [wedding smooth, wedding go, ceremony], give: [2, 7, 11, 3], y: "The wedding is likely to go smoothly", n: "Plan buffers; small hitches are possible"}
+      proposals:
+        title: Proposals and match
+        main: 7
+        give: [2, 7, 11]
+        deny: [1, 6, 10]
+        karaka: [Venus]
+        ask: event
+        ask_text: "Date of the meeting or decision? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: proposal, q: "Will this proposal be finalised?", w: [proposal, alliance, match, rishta, finalise], y: "The proposal is likely to be finalised", n: "The proposal may not move forward"}
+          - {id: love_to_marriage, q: "Will my love relationship turn into marriage?", w: [love marriage, marry my love, girlfriend, boyfriend], give: [2, 5, 7, 11], y: "Marriage with this partner is likely", n: "Marriage with this partner looks uncertain"}
+          - {id: family_approval, q: "Will my family agree to the marriage?", w: [family agree, parents agree, approval, consent], main: 2, give: [2, 7, 11], deny: [6, 8, 12], y: "Family approval is likely", n: "Approval may take patient talks"}
+      married_life:
+        title: Married life
+        main: 7
+        give: [2, 7, 11]
+        deny: [1, 6, 10, 12]
+        karaka: [Venus, Jupiter]
+        src: KP
+        questions:
+          - {id: harmony, q: "Will my married life be happy?", w: [married life, happy marriage, harmony, understanding, happy], y: "Married life is likely to be harmonious", n: "This period needs patience and clear talks"}
+          - {id: rough_patch, q: "Will the current rough patch with my spouse end?", w: [fight, rough patch, misunderstanding, argument], y: "Things are likely to settle", n: "The tension may last a while; talk calmly"}
+          - {id: spouse_career, who: [wife, husband, spouse], q: "Will my spouse's career grow?", w: [spouse career, husband job, wife job, spouse job, job, career, work, promotion, promoted, hike, salary], base: 7, main: 10, give: [2, 6, 10, 11], deny: [1, 5, 9], y: "Your spouse's career is likely to grow", n: "Your spouse's career may move slowly for now"}
+          - {id: in_laws, who: [in, law, laws, inlaws, in-laws], q: "Will relations with my in-laws be good?", w: [in-law, inlaws, in laws, mother in law, father in law, in law], base: 7, main: 2, give: [2, 4, 11], deny: [6, 8, 12], y: "Relations with the in-laws are likely to be good", n: "Relations with the in-laws need care"}
+
+  relationship:
+    title: Love and relationships
+    words: [love, relationship, crush, partner, dating, ex]
+    subs:
+      love:
+        title: Love life
+        main: 5
+        give: [5, 7, 11]
+        deny: [1, 6, 10, 12]
+        karaka: [Venus, Moon]
+        src: KP
+        questions:
+          - {id: new_love, q: "Will I find a relationship soon?", w: [find love, new relationship, someone special, single], y: "A new relationship is likely", n: "Love may take more time"}
+          - {id: feelings_returned, q: "Will the person I like accept my feelings?", w: [like me, accept, propose, feelings, crush], y: "A positive response is likely", n: "The response may not be what you hope"}
+          - {id: reconcile, q: "Will we get back together?", w: [get back together, back together, reconcile, ex, patch up, breakup], main: 7, give: [2, 7, 11], y: "Getting back together is likely", n: "Getting back together looks unlikely now"}
+          - {id: relationship_last, q: "Will this relationship last?", w: [last, long term, future together, serious], give: [2, 5, 7, 11], y: "The relationship is likely to last", n: "The relationship needs work to last"}
+
+  children:
+    title: Children (their studies, work and marriage)
+    words: [son, daughter, child, children, kid]
+    subs:
+      child_matters:
+        title: Children's matters
+        base: 5
+        who: [son, daughter, child, children, kid, kids]
+        main: 4
+        give: [4, 9, 11]
+        deny: [3, 8, 12]
+        karaka: [Jupiter]
+        src: KP
+        note: "Houses are counted from the 5th house (the child)."
+        questions:
+          - {id: child_admission, q: "Will my child get admission to the school or college we want?", w: [child admission, school admission, son admission, daughter admission, admission, school], y: "Admission is likely", n: "Keep a second option ready"}
+          - {id: child_exam, q: "Will my child do well in exams?", w: [child exam, son exam, daughter exam, child marks, exam, exams, marks, results], y: "Good results are likely", n: "Extra support may help"}
+          - {id: child_job, q: "Will my child get a good job?", w: [son job, daughter job, child job, child career, job, career], main: 10, give: [2, 6, 10, 11], deny: [1, 5, 9], y: "A good job for your child is likely", n: "Your child's job search may take time"}
+          - {id: child_marriage, q: "When will my child get married?", w: [son marriage, daughter marriage, child marriage, marriage, married, marry], main: 7, give: [2, 7, 11], deny: [1, 6, 10], karaka: [Venus, Jupiter], kind: when, y: "The window below is the likeliest time", n: "No strong window in the next 18 months"}
+          - {id: child_abroad, q: "Will my child go abroad for study or work?", w: [son abroad, daughter abroad, child abroad, abroad], main: 12, give: [3, 9, 12], deny: [2, 4], y: "Going abroad is likely", n: "Going abroad looks less likely for now"}
+
+  education:
+    title: Education and exams
+    words: [exam, study, studies, education, college, university, degree, course, marks]
+    subs:
+      exams:
+        title: Exams
+        main: 4
+        give: [4, 9, 11]
+        deny: [3, 8, 12]
+        karaka: [Mercury, Jupiter]
+        ask: event
+        ask_text: "Exam or result date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: pass_exam, q: "Will I pass this exam?", w: [pass, clear exam, exam result, marks, exam, exams, mba exam, semester], y: "Passing is likely", n: "This attempt may be tough; revise well"}
+          - {id: professional_exam, q: "Will I clear my professional exam (CA, CS, CMA, law)?", w: [ca exam, cs exam, cma, professional exam, bar exam, final exam], give: [4, 6, 9, 11], y: "Clearing it is likely", n: "This attempt may be tough; plan the next one too"}
+          - {id: competitive_exam, q: "Will I clear the competitive exam?", w: [upsc, ssc, banking exam, neet, jee, cat, gate, competitive, entrance], give: [4, 6, 9, 11], karaka: [Mercury, Jupiter, Sun], y: "Clearing it is likely", n: "Selection looks hard in this attempt"}
+      admission_and_courses:
+        title: Admission and higher studies
+        main: 4
+        give: [4, 9, 11]
+        deny: [3, 8, 12]
+        karaka: [Jupiter, Mercury]
+        ask: event
+        ask_text: "Admission or result date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: admission, q: "Will I get admission to the college I want?", w: [admission, seat, college, university], y: "Admission is likely", n: "Keep a second option ready"}
+          - {id: study_abroad, q: "Will I go abroad for higher studies?", w: [study abroad, ms abroad, masters abroad, foreign university], give: [4, 9, 11, 12], deny: [3, 8], y: "Studying abroad is likely", n: "Studying abroad looks hard for now"}
+          - {id: scholarship, q: "Will I get the scholarship?", w: [scholarship, fellowship, grant], give: [4, 6, 11], deny: [8, 12], y: "The scholarship is likely", n: "The scholarship looks uncertain"}
+          - {id: finish_course, q: "Will I finish my course without a break?", w: [finish course, complete degree, complete mba, break in studies], give: [4, 9, 11], deny: [3, 8, 12], y: "Finishing on time is likely", n: "A break or delay is possible; plan ahead"}
+
+  travel:
+    title: Travel and living abroad
+    words: [travel, trip, abroad, foreign, visa, overseas, journey]
+    subs:
+      trips:
+        title: Trips
+        main: 3
+        give: [3, 9, 11]
+        deny: [2, 4, 8]
+        karaka: [Moon, Mercury]
+        ask: event
+        ask_text: "Planned travel date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: short_trip, q: "Will this trip happen as planned?", w: [trip, journey, tour, travel plan], y: "The trip is likely to happen as planned", n: "The trip may change or get postponed"}
+          - {id: foreign_trip, q: "Will I travel abroad soon?", w: [travel abroad, foreign trip, international trip, vacation abroad, abroad, go abroad, foreign], main: 12, give: [3, 9, 12], deny: [2, 4], y: "A trip abroad is likely", n: "A trip abroad looks less likely for now"}
+      foreign:
+        title: Visa, work and settling abroad
+        main: 12
+        give: [3, 9, 12]
+        deny: [2, 4]
+        karaka: [Rahu, Saturn]
+        ask: event
+        ask_text: "Visa or interview date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: visa, q: "Will my visa be approved?", w: [visa, embassy, stamping], main: 9, give: [3, 9, 11, 12], deny: [2, 4, 8], y: "Visa approval is likely", n: "The visa may face delays or refusal"}
+          - {id: work_abroad, q: "Will I get a job abroad?", w: [job abroad, work abroad, overseas job, onsite], give: [3, 6, 9, 10, 12], y: "A job abroad is likely", n: "A job abroad looks hard for now"}
+          - {id: settle_abroad, q: "Will I settle abroad?", w: [settle abroad, settle in, pr, permanent residen, green card, citizenship, canada, usa, america, uk, australia, germany, dubai, new zealand, singapore], give: [3, 9, 11, 12], y: "Settling abroad is likely", n: "Settling abroad looks unlikely for now"}
+          - {id: return_home, q: "Will I return to my home country or town?", w: [return home, come back, return to india], main: 4, give: [2, 4, 11], deny: [3, 9, 12], y: "A return home is likely", n: "A return home looks unlikely for now"}
+
+  legal:
+    title: Legal matters and disputes
+    words: [court, case, legal, lawyer, dispute, notice, police, litigation]
+    subs:
+      cases:
+        title: Court cases and disputes
+        main: 6
+        give: [1, 6, 11]
+        deny: [5, 7, 12]
+        karaka: [Mars, Saturn]
+        ask: event
+        ask_text: "Next hearing or decision date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: win_case, q: "Will I win the court case?", w: [win case, court case, verdict, judgement, hearing], y: "The case is likely to go your way", n: "The case may not go your way; consider settlement"}
+          - {id: settlement, q: "Will the dispute be settled out of court?", w: [settle, settlement, compromise, mediation], main: 7, give: [3, 7, 11], deny: [6, 8, 12], y: "A settlement is likely", n: "A settlement looks hard for now"}
+          - {id: neighbour_dispute, q: "Will the dispute with my neighbour or relative end?", w: [neighbour, neighbor, relative dispute, boundary], y: "The dispute is likely to end in your favour", n: "The dispute may drag on"}
+          - {id: govt_notice, q: "Will the tax or government notice be resolved in my favour?", w: [tax notice, gst notice, income tax notice, show cause, government notice, scrutiny], y: "The notice is likely to be resolved", n: "The notice may need a strong reply and patience"}
+
+  family:
+    title: Family and home
+    words: [family, home, father, mother, brother, sister, sibling, parents]
+    subs:
+      harmony:
+        title: Harmony at home
+        main: 4
+        give: [2, 4, 11]
+        deny: [3, 8, 12]
+        karaka: [Moon, Jupiter]
+        src: BH
+        questions:
+          - {id: home_peace, q: "Will there be peace at home?", w: [peace at home, home peace, family harmony, fights at home], y: "Peace at home is likely", n: "This period needs patience at home"}
+          - {id: family_business, q: "Will the family business do well?", w: [family business], main: 10, give: [2, 4, 10, 11], deny: [8, 12], y: "The family business is likely to do well", n: "The family business may face a slow phase"}
+      relatives:
+        title: Siblings and parents
+        main: 3
+        give: [3, 11]
+        deny: [8, 12]
+        karaka: [Mars]
+        src: BH
+        note: "Only support and relations; the engine does not answer health or longevity of relatives."
+        questions:
+          - {id: sibling_support, q: "Will my siblings support me?", w: [brother support, sister support, sibling], y: "Support from siblings is likely", n: "Rely on yourself in this matter"}
+          - {id: father_support, q: "Will my father support my decision?", w: [father support, father agree, dad], main: 9, give: [9, 11, 2], karaka: [Sun], y: "Your father's support is likely", n: "Your father may need time to agree"}
+          - {id: mother_support, q: "Will my mother support my decision?", w: [mother support, mother agree, mom], main: 4, give: [4, 11, 2], karaka: [Moon], y: "Your mother's support is likely", n: "Your mother may need time to agree"}
+
+  wellbeing:
+    title: Wellbeing (care points only)
+    words: [fitness, gym, diet, stress, check-up, checkup, energy, sleep]
+    subs:
+      care:
+        title: Self-care timing
+        main: 1
+        give: [1, 5, 11]
+        deny: [6, 8, 12]
+        karaka: [Sun, Moon]
+        src: BH
+        note: "Care points only. For any health problem, see a doctor."
+        questions:
+          - {id: fitness_start, q: "Is this a good time to start a fitness routine?", w: [fitness, gym, workout, exercise, diet, start diet, start gym, start fitness, start exercise], y: "A good time to start; it is likely to stick", n: "Start gently; consistency may be hard this period"}
+          - {id: stress_ease, q: "When will my stress ease?", w: [stress, anxiety, tension, worry, peace of mind], kind: when, karaka: [Moon], y: "The window below looks calmer", n: "No clear calm window; small daily routines help"}
+          - {id: checkup_time, q: "When is a good time for a routine check-up?", w: [check-up, checkup, routine test, health check], kind: when, y: "The window below suits a routine check-up", n: "Any time works; do not delay a needed visit"}
+
+  spiritual:
+    title: Spiritual life
+    words: [spiritual, sadhana, meditation, pilgrimage, guru, mantra, temple]
+    subs:
+      practice:
+        title: Practice and pilgrimage
+        main: 9
+        give: [5, 9, 12]
+        deny: [6, 8]
+        karaka: [Jupiter, Ketu]
+        src: BH
+        questions:
+          - {id: sadhana, q: "Will my spiritual practice progress?", w: [sadhana, meditation, practice, mantra, japa], y: "Progress is likely", n: "Progress may feel slow; keep the routine"}
+          - {id: pilgrimage, q: "Will my pilgrimage happen as planned?", w: [pilgrimage, yatra, temple visit, tirth], give: [3, 9, 12], deny: [2, 4], y: "The pilgrimage is likely to happen", n: "The pilgrimage may get postponed"}
+          - {id: learn_occult, q: "Will I do well in learning astrology or other occult studies?", w: [learn astrology, occult, numerology study, jyotish study], main: 8, give: [5, 8, 9, 12], deny: [3, 6], y: "Learning is likely to go well", n: "Learning may be slow at first"}
+          - {id: guru, q: "Will I find the right teacher or guru?", w: [guru, teacher, mentor], give: [5, 9, 11], y: "Meeting the right teacher is likely", n: "The right teacher may come later"}
+
+  general:
+    title: Other matters
+    words: [approval, document, passport, licence, license, lost, missing item, pending]
+    subs:
+      approvals:
+        title: Approvals and paperwork
+        main: 11
+        give: [6, 10, 11]
+        deny: [5, 8, 12]
+        karaka: [Sun, Saturn]
+        ask: event
+        ask_text: "Expected decision date? (date, or leave blank)"
+        src: KP
+        questions:
+          - {id: govt_approval, q: "Will my application, licence or permit be approved?", w: [passport, licence, license, permit, registration, approval, application], y: "Approval is likely", n: "Approval may be delayed; check the papers"}
+          - {id: pending_work, q: "Will my pending work get done on time?", w: [pending work, on time, deadline, delay], give: [3, 10, 11], y: "The work is likely to be done on time", n: "Expect some delay"}
+      lost_items:
+        title: Lost things
+        main: 2
+        give: [2, 6, 11]
+        deny: [5, 8, 12]
+        karaka: [Moon]
+        src: KP
+        questions:
+          - {id: lost_item, q: "Will I find the thing I lost?", w: [lost, missing, find my, misplaced, stolen], y: "Finding it is likely", n: "Finding it looks unlikely"}

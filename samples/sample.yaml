@@ -1,0 +1,14 @@
+# A made-up sample person for testing. Real birth details go in
+# ~/.astro/profiles.yaml, never in this folder.
+settings:
+  ayanamsa: lahiri
+  node: mean
+  node_aspects: true
+  year_days: 365.25
+profiles:
+  sample:
+    birth: "2000-01-01T06:30:00"   # local clock time
+    place: Mangaluru
+    lat: 12.9141
+    lon: 74.8560
+    tz: Asia/Kolkata

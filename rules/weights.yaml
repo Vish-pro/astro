@@ -1,0 +1,63 @@
+# Scoring weights. These are starting values to be tuned against the journal.
+# Every rule id used by the engine is listed here with its source.
+
+# Which life areas each house (from Lagna) touches, with a share.
+house_areas:
+  1: {energy: 1.0}
+  2: {money: 1.0}
+  3: {communication: 1.0, travel: 0.5}
+  4: {relationships: 0.7, energy: 0.3}
+  5: {work: 0.5, relationships: 0.5}
+  6: {work: 0.7, energy: 0.5}
+  7: {relationships: 1.0, work: 0.3}
+  8: {energy: 0.7, money: 0.3}
+  9: {travel: 0.7, money: 0.3}
+  10: {work: 1.0}
+  11: {money: 1.0}
+  12: {travel: 0.6, money: 0.4}
+
+# Natural significations (karaka) of each planet.
+karaka_areas:
+  Sun: {work: 0.6, energy: 0.4}
+  Moon: {energy: 0.6, relationships: 0.4}
+  Mars: {energy: 0.7, work: 0.3}
+  Mercury: {communication: 0.7, money: 0.3}
+  Jupiter: {money: 0.5, work: 0.5}
+  Venus: {relationships: 0.7, money: 0.3}
+  Saturn: {work: 0.7, energy: 0.3}
+  Rahu: {travel: 0.6, communication: 0.4}
+  Ketu: {energy: 0.6, travel: 0.4}
+
+rules:
+  GOCHAR:
+    source: "Phaladeepika ch. 26 (Gochara)"
+    verified: false
+  VEDHA:
+    source: "Phaladeepika ch. 26 (Vedha)"
+    verified: false
+  BAV_STRENGTH:
+    source: "BPHS ch. 66-72 (Ashtakavarga): a transit through a sign with 5+ bindus in the planet's own BAV gives good results, 0-3 weak"
+    verified: false
+    high: 5
+    low: 3
+    bonus: 0.5
+  TARA:
+    source: "Muhurta texts (Muhurta Chintamani): Tara bala from birth nakshatra"
+    verified: false
+    points: {Janma: -0.5, Sampat: 1.0, Vipat: -1.0, Kshema: 1.0, Pratyak: -1.0,
+             Sadhana: 1.0, Naidhana: -1.5, Mitra: 1.0, "Parama Mitra": 1.0}
+    areas: [work, energy, communication]
+  CHANDRASHTAMA:
+    source: "Muhurta practice: Moon in 8th sign from natal Moon"
+    verified: false
+    points: -1.5
+    areas: [energy, work, communication, relationships]
+  DASHA_LORD_TRANSIT:
+    source: "Transit of running dasha lords weighs more (common practice; verify)"
+    verified: false
+    multiplier: {Mahadasha: 1.5, Antardasha: 1.5, Pratyantardasha: 1.25, Sookshma: 1.25, Prana: 1.0}
+  SADE_SATI:
+    source: "Saturn in 12th, 1st, 2nd from natal Moon (traditional)"
+    verified: false
+    points: -0.75
+    areas: [energy, work, money]

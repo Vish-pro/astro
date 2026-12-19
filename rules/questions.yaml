@@ -1,0 +1,11 @@
+# Question answering without AI: scoring bands and the checks used. Template text only.
+# Each answer combines four cited checks. Weights are engine choices, labelled as such.
+version: 1
+bands: {favourable: 2.5, mixed: 1.0, need_promise: 0.0, need_dasha: 0.5}   # favourable needs total 2.5+, promise not negative and a linked period; below 1.0 (or weak promise with no period) unfavourable. Tuned on 4,400 sample questions: ~21% favourable, 45% mixed, 34% unfavourable.
+checks:
+  promise: "Natal promise: lord of the main house strong or weak, and benefics or malefics on that house (BPHS bhava rules)"
+  kp: "KP natal promise: sub-lord of the main cusp signifies the yes-houses or the no-houses (K.S. Krishnamurti, KP Reader)"
+  dasha: "Timing: running Vimshottari major, sub and sub-sub periods connected to the topic houses (BPHS dasha phala)"
+  transit: "Double transit: Saturn and Jupiter both occupying or aspecting the main house or its lord's sign from the Lagna (K.N. Rao's double-transit rule)"
+  prashna: "Moment of the question: Moon placed in 3/6/10/11 from the question chart's Lagna, and Lagna lord linked to the topic lord (Prasna Marga gist, simplified)"
+# Questions themselves live in rules/question_tree.yaml (main topic > subtopic > guided question).

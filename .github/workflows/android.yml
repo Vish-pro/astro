@@ -1,0 +1,88 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyswisseph pyyaml tzdata pytest
+      - run: python -m pytest -q tests
+
+  apk:
+    needs: test
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      HAS_KEY: ${{ secrets.ASTRO_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool pkg-config zlib1g-dev \
+            libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+      - name: Buildozer
+        run: pip install "buildozer==1.5.0" "cython==0.29.36" setuptools
+      - name: Cache Android SDK and NDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: buildozer-${{ hashFiles('buildozer.spec') }}-v1
+      - name: Version from run number
+        run: sed -i "s/^version = .*/version = 0.15.${{ github.run_number }}/" buildozer.spec
+      - name: Signing key from repository secrets
+        if: env.HAS_KEY == 'true'
+        run: |
+          echo "${{ secrets.ASTRO_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/astro.keystore"
+          echo "P4A_RELEASE_KEYSTORE=$RUNNER_TEMP/astro.keystore" >> "$GITHUB_ENV"
+          echo "P4A_RELEASE_KEYSTORE_PASSWD=${{ secrets.ASTRO_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "P4A_RELEASE_KEYALIAS=${{ secrets.ASTRO_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          echo "P4A_RELEASE_KEYALIAS_PASSWD=${{ secrets.ASTRO_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+      - name: Build signed APK
+        if: env.HAS_KEY == 'true'
+        run: yes | buildozer -v android release
+      - name: Build debug APK (temporary key, no signing secrets yet)
+        if: env.HAS_KEY != 'true'
+        run: yes | buildozer -v android debug
+      - name: Collect APK
+        run: |
+          f=$(ls -t bin/*.apk | head -1)
+          cp "$f" astro.apk
+          ls -l astro.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astro-apk
+          path: astro.apk
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.15.${{ github.run_number }}
+          name: Astro 0.15.${{ github.run_number }}
+          make_latest: true
+          files: astro.apk
+          body: |
+            Android app for the Astro engine. Download astro.apk on your phone and open it to install.
+            ${{ env.HAS_KEY == 'true' && 'Signed with the fixed release key, so it installs over earlier signed versions.' || 'Signed with a temporary key because the signing secrets are not set yet. Later signed versions will need this one uninstalled first.' }}

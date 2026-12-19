@@ -1,0 +1,16 @@
+# Personal birth details and chart outputs never go in this public repo
+.astro-private/
+profiles.yaml
+out/
+my chart/
+*.svg
+# Signing keys stay on your PC and in GitHub secrets only
+*.keystore
+*.jks
+*.p12
+# Build and Python caches
+.buildozer/
+bin/
+__pycache__/
+.pytest_cache/
+*.pyc
