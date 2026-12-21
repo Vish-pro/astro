@@ -48,7 +48,7 @@ def _ask(inp: Callable[[str], str], prompt: str, parse, err: str):
 def run(inp: Callable[[str], str] = input, out=sys.stdout, asked_at: datetime | None = None) -> None:
     say = lambda s="": print(s, file=out)  # noqa: E731
     say("Birth details (used only for this session).")
-    d = _ask(inp, "Date of birth (DD-MM-YYYY): ", parse_day, "Please type a date like 21-07-1998.")
+    d = _ask(inp, "Date of birth (DD-MM-YYYY): ", parse_day, "Please type a date like 15-08-1990.")
     t = _ask(inp, "Time of birth (e.g. 6:10 PM or 18:10): ", parse_time, "Please type a time like 6:10 PM.")
     while True:
         try:
