@@ -230,3 +230,318 @@ def year_situations(person: Person, year: int) -> str:
 
 def numerology_text(person: Person) -> str:
     return numerology.reading(person.born, person.name)["text"]
+
+
+# ---- structured data for the redesigned screens ---------------------------
+# Everything below only reshapes the engine's own output for display. No new predictions.
+
+AREAS = [("work", "Work", "briefcase-outline"), ("money", "Money", "cash"),
+         ("relationships", "People close to you", "heart-outline"),
+         ("communication", "Talks and messages", "message-text-outline"),
+         ("travel", "Travel", "airplane"), ("energy", "Your energy", "lightning-bolt")]
+CHECK_LABELS = {"promise": "Birth chart promise", "kp": "Sub-lord check (KP)", "dasha": "Running period (dasha)",
+                "transit": "Timing (transits)", "prashna": "Moment of asking (prashna)"}
+HOUSE_MEANING = {1: "self, body and image", 2: "family money, speech and food", 3: "effort, courage and short trips",
+                 4: "home, mother and comforts", 5: "children, study and romance", 6: "work, rivals and health",
+                 7: "partner and deals", 8: "sudden change and hidden matters", 9: "luck, elders and long trips",
+                 10: "career and status", 11: "gains and friends", 12: "expenses, rest and far places"}
+
+
+def tone(score: float) -> str:
+    """Score 0-10 -> good / mixed / hard, for colour."""
+    return "good" if score >= 5.8 else "mixed" if score >= 4.3 else "hard"
+
+
+def plain(reason: str) -> tuple[str, str]:
+    """Split an engine reason into a plain headline and the technical detail behind it.
+
+    'Sun in Sagittarius (6 from Moon, 6 from Lagna) supports gains' ->
+    ('Supports gains', 'Sun in Sagittarius, 6th from your Moon').
+    """
+    import re
+    for verb in (" supports ", " brings "):
+        if verb in reason:
+            head, tail = reason.split(verb, 1)
+            tail = (verb.strip() + " " + tail).rstrip(".")
+            m = re.search(r"\((\d+) from Moon", head)
+            tech = re.sub(r"\s*\([^)]*\)", "", head).strip()
+            if m:
+                tech += f", {_o(int(m.group(1)))} from your Moon"
+            return tail[0].upper() + tail[1:], tech
+    return reason.rstrip(".")[:1].upper() + reason.rstrip(".")[1:], ""
+
+
+def _o(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _d(s: str) -> date:
+    return date.fromisoformat(s[:10])
+
+
+def day_view(person: Person, d: date | None = None) -> dict:
+    d = d or datetime.now(person.tz).date()
+    f = forecast.day(person.chart, d)
+    sc = f["scores"]
+    overall = round(sum(sc.values()) / len(sc), 1)
+    areas = []
+    for key, label, icon in AREAS:
+        areas.append({"key": key, "label": label, "icon": icon, "score": sc[key], "band": writeup.band(sc[key]),
+                      "tone": tone(sc[key]),
+                      "helping": [plain(r) for r in f["helping"][key]],
+                      "hindering": [plain(r) for r in f["hindering"][key]]})
+    pc = f["panchang"]
+    return {"date": d, "overall": overall, "band": writeup.band(overall), "tone": tone(overall),
+            "areas": areas, "best_hours": f["best_hours"], "caution_hours": f["caution_hours"],
+            "tara": f["tara"], "nakshatra": pc["nakshatra"]["name"], "tithi": pc["tithi"]["name"],
+            "paksha": pc["tithi"]["paksha"], "vara": pc["vara"], "sunrise": pc["sunrise"], "sunset": pc["sunset"],
+            "text": writeup.day(f)}
+
+
+def dasha_view(person: Person, when: datetime | None = None) -> dict:
+    from jyotish import dasha
+    when = when or datetime.now(person.tz)
+    chain = forecast.dasha_chain(person.chart, when, 3)
+
+    def row(p, level):
+        total = (p.end - p.start).total_seconds()
+        done = min(1.0, max(0.0, (when - p.start).total_seconds() / total)) if total else 0
+        return {"level": level, "lord": p.lord, "start": p.start.astimezone(person.tz).date(),
+                "end": p.end.astimezone(person.tz).date(), "progress": done}
+
+    running = [row(p, lv) for p, lv in zip(chain, ("Major period", "Sub-period", "Sub-sub-period"))]
+    subs = [dict(row(p, "Sub-period"), current=(p.start <= when < p.end)) for p in dasha.subperiods(chain[0])]
+    mahas = [dict(row(p, "Major period"), current=(p.start <= when < p.end))
+             for p in dasha.mahadashas(person.chart.bodies["Moon"].lon, person.chart.birth.utc,
+                                       person.chart.settings.year_days)]
+    return {"running": running, "subs": subs, "mahas": mahas}
+
+
+def home_view(person: Person, now: datetime | None = None) -> dict:
+    now = now or datetime.now(person.tz)
+    tl = year_view(person, now.year)
+    upcoming = [i for i in tl["items"] if i["end"] >= now.date()]
+    upcoming.sort(key=lambda i: (i["start"] < now.date(), i["start"]))
+    return {"day": day_view(person, now.date()), "dasha": dasha_view(person, now)["running"][:2],
+            "coming": upcoming[:3]}
+
+
+def year_view(person: Person, year: int) -> dict:
+    tl = scenes.timeline(person.chart, year, person.chart.settings)
+
+    def item(i):
+        s = i["start"].astimezone(person.tz).date() if hasattr(i["start"], "astimezone") else _d(str(i["start"]))
+        e = i["end"].astimezone(person.tz).date() if hasattr(i["end"], "astimezone") else _d(str(i["end"]))
+        if e > date(year, 12, 31):
+            e = date(year, 12, 31)
+        return {"start": s, "end": e, "planet": i["planet"], "house": i["house"],
+                "area": HOUSE_MEANING.get(i["house"], ""), "scenes": list(i["scenes"]), "care": i.get("care"),
+                "note": i.get("note"), "good": bool(i.get("good")), "reason": i.get("reason", ""),
+                "src": i.get("src", "")}
+
+    when = datetime(year, 7, 1, tzinfo=person.tz)
+    ch = forecast.dasha_chain(person.chart, when, 2)
+    return {"year": year, "all_year": [item(i) for i in tl["all_year"]], "items": [item(i) for i in tl["items"]],
+            "dasha": f"{ch[0].lord} major period with {ch[1].lord} sub-period "
+                     f"(to {ch[1].end.astimezone(person.tz):%d %b %Y})"}
+
+
+def periods_view(person: Person, months: int = 3, start: date | None = None) -> list[dict]:
+    s = datetime.combine(start or datetime.now(person.tz).date(), datetime.min.time(), tzinfo=person.tz)
+    out = []
+    for r in forecast.period_report(person.chart, s, s + timedelta(days=30.44 * months)):
+        sc = r["scores"]
+        best, worst = max(sc, key=sc.get), min(sc, key=sc.get)
+        lab = {k: (l, ic) for k, l, ic in AREAS}
+        opened = r.get("opened_by") or ""
+        out.append({"start": _d(r["start"]), "end": _d(r["end"]), "days": r["days"],
+                    "opened_by": opened.replace(" enters ", " moves into "), "dasha": r["dasha"],
+                    "best": {"label": lab[best][0], "icon": lab[best][1], "score": sc[best], "tone": tone(sc[best]),
+                             "reasons": [plain(x) for x in r["helping"][best]]},
+                    "worst": {"label": lab[worst][0], "icon": lab[worst][1], "score": sc[worst],
+                              "tone": tone(sc[worst]), "reasons": [plain(x) for x in r["hindering"][worst]]},
+                    "scores": [(lab[k][0], lab[k][1], sc[k], tone(sc[k])) for k, _, _ in AREAS]})
+    return out
+
+
+def ask_view(person: Person, qid: str, event: "str | date | None" = None, asked: str | None = None,
+             now: datetime | None = None) -> dict:
+    """The answer as parts for cards: verdict, window, and each check in plain words."""
+    ev = None
+    if isinstance(event, date):
+        ev = datetime(event.year, event.month, event.day, 12, tzinfo=person.tz)
+    elif event and str(event).strip():
+        d = parse_date_text(str(event))
+        if d is None:
+            raise ValueError("Please type the date like 15-01-2027, or leave it empty.")
+        ev = datetime(d.year, d.month, d.day, 12, tzinfo=person.tz)
+    r = questions.answer(person.chart, asked, asked_at=now, qid=qid, event=ev)
+    if not r.get("topic"):
+        return {"text": r["text"], "plain_only": True}
+    leaf = questions.leaves()[qid]
+    lines = r["text"].split("\n")
+    verdict = next((ln.split(":", 1)[1].strip() for ln in lines if ln.startswith(("Verdict:", "Answer:"))), "")
+    say = verdict.split(". ", 1)[1] if ". " in verdict and verdict.startswith(("favourable", "mixed", "unfav")) \
+        else verdict
+    return {"question": r["question"], "path": f"{leaf['cat_title']} › {leaf['sub_title']}", "kind": r["kind"],
+            "band": r["band"], "say": say.rstrip("."), "window": r["window"], "score": r["score"],
+            "checks": [{"key": k, "label": CHECK_LABELS[k], "score": v["score"], "text": v["text"]}
+                       for k, v in r["checks"].items()],
+            "note": leaf.get("note"), "event": ev.date() if ev else None, "text": r["text"]}
+
+
+VARGA_TITLES = None
+
+
+def vargas_list() -> list[tuple[str, str]]:
+    from jyotish import vargas
+    return [(k, v[1]) for k, v in vargas.VARGAS.items()]
+
+
+def chart_view(person: Person, code: str = "D1") -> dict:
+    from jyotish import vargas
+    from jyotish.constants import SIGNS
+    v = vargas.varga_chart(person.chart, code)
+    retro = {n for n, b in person.chart.bodies.items() if b.speed < 0 and n not in ("Rahu", "Ketu")}
+    return {"code": code, "title": dict(vargas_list())[code], "lagna": v.pop("Lagna"), "signs": v,
+            "retro": retro, "sign_names": SIGNS}
+
+
+def planets_view(person: Person) -> dict:
+    return forecast.natal_summary(person.chart)
+
+
+def panchang_view(person: Person, d: date | None = None) -> dict:
+    from jyotish import panchang
+    d = d or datetime.now(person.tz).date()
+    pc = panchang.panchang(d, person.chart.birth.place, person.chart.settings)
+    pc.pop("_jd", None)
+    return pc
+
+
+def numerology_view(person: Person) -> dict:
+    r = numerology.reading(person.born, person.name)
+    return {"mulank": r["mulank"], "bhagyank": r["bhagyank"], "name": r.get("name"), "missing": r.get("missing", []),
+            "repeated": r.get("repeated", []), "counts": r.get("counts", {}), "lucky_ages": r.get("lucky_ages", []),
+            "lines": [ln for ln in r["text"].split("\n") if ln.strip()], "text": r["text"]}
+
+
+# ---- transit cards: one card per stretch between sign changes -----------------
+# A card opens whenever any planet (Moon aside: it changes sign every 2.5 days) moves to a new sign.
+# It shows where all nine planets stand, what the move brings, and how the whole sky together
+# touches each life area. Readings come from rules/scenes.yaml (cited) and classical aspects.
+
+LIFE_AREAS = [  # (label, icon, houses from the Moon, what the houses mean here)
+    ("Career", "briefcase-outline", [10, 6], "work, role and boss"),
+    ("Money from job", "cash", [10, 11, 2], "salary, increments, savings"),
+    ("Money from business", "chart-timeline", [7, 11, 3], "clients, deals, own effort"),
+    ("Health", "heart-outline", [1, 6, 8], "body, energy, care points"),
+    ("Family", "home", [4, 2], "home, parents, family talk"),
+    ("Relationships", "message-text-outline", [7, 5], "partner, love, close friends"),
+    ("Property", "pin", [4, 11], "land, house, vehicle"),
+]
+BIG = ("Jupiter", "Saturn", "Rahu", "Ketu", "Mars")
+WEIGHT = {"Saturn": 3, "Jupiter": 3, "Rahu": 2.5, "Ketu": 2.5, "Mars": 2, "Sun": 1, "Venus": 1, "Mercury": 1}
+ASPECT_WORD = {"Jupiter": ("protects and supports", 0.8), "Saturn": ("adds pressure, delay and discipline", -0.8),
+               "Mars": ("adds heat, speed and friction", -0.5), "Rahu": ("stirs restless wants", -0.3),
+               "Ketu": ("brings detachment", -0.2)}
+EVENT_WORD = {"station_retro": "turns retrograde (slows down and revisits)",
+              "station_direct": "turns direct again (things move forward)",
+              "combust_start": "goes close to the Sun (its results go quiet)",
+              "combust_end": "comes out from the Sun (its results return)"}
+
+
+def _scene_entry(planet: str, house: int) -> dict | None:
+    return scenes.rules()["planets"].get(planet, {}).get(house)
+
+
+_GOCHAR: dict = {}
+
+
+def _gochar_text(house: int, good: bool) -> str:
+    if not _GOCHAR:
+        import yaml
+        _GOCHAR.update(yaml.safe_load((forecast.RULES_DIR / "gochar.yaml").read_text(encoding="utf-8")))
+    return ("supports " + _GOCHAR["house_good"][house]) if good else ("brings " + _GOCHAR["house_hard"][house])
+
+
+def _area_reading(placements: dict[str, dict], moved: str | None) -> list[dict]:
+    from jyotish import aspects
+    out = []
+    for label, icon, houses, means in LIFE_AREAS:
+        main = houses[0]
+        lines, score = [], 0.0
+        sitting = sorted(((p, pl) for p, pl in placements.items() if pl["from_moon"] in houses),
+                         key=lambda x: (x[0] != moved, -WEIGHT.get(x[0], 1)))
+        for p, pl in sitting:
+            e = _scene_entry(p, pl["from_moon"])
+            good = e["good"] if e else pl["gochar"] == "good"
+            w = WEIGHT.get(p, 1)
+            score += w if good else -w
+            what = e["scenes"][0] if e else _gochar_text(pl["from_moon"], good)
+            lines.append({"planet": p, "good": good,
+                          "text": f"{p} in your {_o(pl['from_moon'])}: {what}",
+                          "src": (e or {}).get("src", "gochar")})
+        for p in ("Jupiter", "Saturn", "Mars", "Rahu", "Ketu"):
+            pl = placements.get(p)
+            if not pl or pl["from_moon"] in houses:
+                continue
+            hit = [h for h in houses if (h - pl["from_moon"]) % 12 + 1 in aspects.aspect_houses(p)]
+            if main in hit:
+                word, w = ASPECT_WORD[p]
+                score += w * WEIGHT[p] / 2
+                lines.append({"planet": p, "good": w > 0, "src": "BPHS 26",
+                              "text": f"{p} looks at your {_o(main)} from your {_o(pl['from_moon'])}: {word}"})
+        t = "good" if score >= 1 else "hard" if score <= -1 else "mixed"
+        word = {"good": "Supportive", "mixed": "Mixed", "hard": "Needs care"}[t]
+        if not lines:
+            word = "Steady"
+            lines.append({"planet": None, "good": True, "src": "",
+                          "text": "No planet sits here or looks at it now, so this area runs as usual"})
+        out.append({"label": label, "icon": icon, "means": means, "tone": t, "word": word,
+                    "score": round(score, 1), "lines": lines[:3]})
+    return out
+
+
+def transit_cards(person: Person, start: date, end: date, big_only: bool = False) -> list[dict]:
+    """Cards from start to end. big_only: open a card only when Jupiter, Saturn, Rahu, Ketu or Mars
+    moves; the faster changes inside are listed on that card."""
+    import re
+    s = datetime.combine(start, datetime.min.time(), tzinfo=person.tz)
+    e = datetime.combine(end, datetime.min.time(), tzinfo=person.tz)
+    rows = forecast.period_report(person.chart, s, e)
+    cards, prev = [], None
+    for r in rows:
+        pls = {pl["planet"]: pl for pl in r["placements"]}
+        m = re.match(r"(\w+) enters (\w+)( \(retrograde\))?", r["opened_by"] or "")
+        moved, to, retro = (m.group(1), m.group(2), bool(m.group(3))) if m else (None, None, False)
+        frm = prev[moved]["sign"] if prev and moved and moved in prev else None
+        prev = pls
+        sd, ed = _d(r["start"]), _d(r["end"])
+        events = [f"{ev['planet']} {EVENT_WORD.get(ev['event'], ev['event'].replace('_', ' '))} on "
+                  f"{_d(ev['when']):%d %b}" for ev in r["events_inside"] if ev.get("event") in EVENT_WORD]
+        if big_only and cards and (moved not in BIG):
+            c = cards[-1]
+            c["end"] = ed
+            c["days"] = round(c["days"] + r["days"], 1)
+            if moved:
+                c["inside"].append(f"{moved} moves into {to} on {sd:%d %b}")
+            c["inside"] += events
+            continue
+        entry = _scene_entry(moved, pls[moved]["from_moon"]) if moved and moved in pls else None
+        grid = [{"planet": p, "sign": pl["sign"], "house": pl["from_moon"], "lagna_house": pl["from_lagna"],
+                 "retro": pl["retro"], "combust": pl["combust"],
+                 "tone": "good" if pl["gochar"] == "good" else "mixed" if pl["gochar"] == "blocked" else "hard",
+                 "until": _d(pl["in_sign_until"]), "moved": p == moved}
+                for p, pl in pls.items()]
+        together = [x.replace(" with ", " and ") + " share a sign" for x in r["transit_conjunctions"]]
+        cards.append({
+            "start": sd, "end": ed, "days": r["days"], "moved": moved, "from": frm, "to": to, "retro": retro,
+            "house": pls[moved]["from_moon"] if moved in pls else None,
+            "area": HOUSE_MEANING.get(pls[moved]["from_moon"], "") if moved in pls else "",
+            "expect": list(entry["scenes"]) if entry else [],
+            "care": (entry or {}).get("care"), "note": (entry or {}).get("note"),
+            "good": (entry or {}).get("good"), "src": (entry or {}).get("src", ""),
+            "grid": grid, "areas": _area_reading(pls, moved), "together": together,
+            "inside": events, "dasha": r["dasha"]})
+    return cards

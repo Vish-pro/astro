@@ -3,10 +3,10 @@ title = Astro
 package.name = astro
 package.domain = io.github.vishpro
 source.dir = .
-source.include_exts = py,yaml,gz
+source.include_exts = py,yaml,gz,ttf
 source.exclude_dirs = tests,tools,samples,bin,.buildozer,.github,recipes,.astro-private,out
 source.exclude_patterns = cli.py,buildozer.spec
-version = 0.16.0
+version = 0.17.0
 requirements = python3,kivy==2.3.0,pyyaml,tzdata,pyswisseph
 orientation = portrait
 fullscreen = 0

@@ -27,6 +27,12 @@ text (for example BPHS, Phaladeepika, Prasna Marga). Rules learned from public t
 videos by Astro Arun Pandit name the video and timestamp they come from. This project is
 not affiliated with or endorsed by any of these authors.
 
+## Icons
+
+`assets/fonts/mdi.ttf` is the Material Design Icons font by Pictogrammers
+(https://pictogrammers.com/library/mdi/), Apache License 2.0, as shipped with KivyMD.
+Planet symbols use the DejaVu Sans font that ships with Kivy.
+
 ## Libraries in the app
 
 Python (PSF licence), Kivy (MIT), PyYAML (MIT), tzdata (Apache 2.0), python-for-android (MIT).

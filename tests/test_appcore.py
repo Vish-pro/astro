@@ -115,3 +115,26 @@ def test_person_summary_shows_pm():
     hits, _ = appcore.find_places("Aurangabad")
     p = appcore.make_person(date(1992, 3, 14), appcore.build_time("4", "20", "PM"), hits[0])
     assert "Sat 14 Mar 1992, 4:20 PM" in p.summary()
+
+
+def test_transit_cards_cover_every_area():
+    hits, _ = appcore.find_places("Udupi")
+    p = appcore.make_person(date(1992, 3, 14), "16:20", hits[0])
+    every = appcore.transit_cards(p, date(2027, 1, 1), date(2028, 1, 1))
+    big = appcore.transit_cards(p, date(2027, 1, 1), date(2028, 1, 1), big_only=True)
+    assert len(every) > len(big) > 3
+    assert every[0]["start"] == date(2027, 1, 1) and every[-1]["end"] >= date(2027, 12, 31)
+    for a, b in zip(every, every[1:]):
+        assert a["end"] == b["start"]  # the cards follow on with no gaps
+    labels = [a["label"] for a in big[1]["areas"]]
+    assert labels == ["Career", "Money from job", "Money from business", "Health", "Family", "Relationships",
+                      "Property"]
+    c = big[1]
+    assert c["moved"] in appcore.BIG and c["to"] and len(c["grid"]) == 8 and c["expect"]
+    assert sum(g["moved"] for g in c["grid"]) == 1
+    assert all(a["lines"] and a["word"] in ("Supportive", "Mixed", "Needs care", "Steady") for a in c["areas"])
+
+
+def test_plain_reason():
+    head, tech = appcore.plain("Sun in Sagittarius (6 from Moon, 6 from Lagna) supports the upper hand over rivals")
+    assert head == "Supports the upper hand over rivals" and tech == "Sun in Sagittarius, 6th from your Moon"

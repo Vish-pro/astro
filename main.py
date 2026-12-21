@@ -1,109 +1,90 @@
 """Astro: the Android app around the Vedic astrology engine.
 
-Enter date, time and place of birth; the charts are built behind the scenes.
-Then ask questions from the guided menu or read dated situations. No AI, no
-internet: every answer comes from the rules files in rules/.
+Enter date, time and place of birth; the charts are built behind the scenes. A side menu
+leads to the home dashboard, questions, the transit timeline, charts, dasha periods,
+panchang and numerology. No AI, no internet: every answer comes from the rules in rules/.
 """
 from __future__ import annotations
 
 import threading
 import traceback
-from datetime import datetime
+from datetime import date, datetime
 
+from kivy.animation import Animation
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.clipboard import Clipboard
 from kivy.core.window import Window
+from kivy.graphics import Color, Rectangle
 from kivy.metrics import dp, sp
+from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
-from kivy.uix.textinput import TextInput
-from kivy.uix.togglebutton import ToggleButton
-from kivy.utils import escape_markup, get_color_from_hex as hexc
+from kivy.uix.stacklayout import StackLayout
+from kivy.uix.widget import Widget
 
 import appcore
+from ui import theme as T
+from ui.chart import ChartView
+from ui.widgets import (Bar, Card, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
+                        Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.16"
-BG = hexc("#12141c")
-CARD = hexc("#232838")
-ACCENT = hexc("#e08a2c")
-TEXT = hexc("#eef0f5")
-MUTED = hexc("#9aa1b5")
-ERROR = hexc("#ff7b6b")
-
-
-# ---- small widgets --------------------------------------------------------
-
-class Text(Label):
-    """Wrapping label that grows to fit its text."""
-
-    def __init__(self, text="", size=16, color=TEXT, bold=False, markup=False, **kw):
-        super().__init__(text=text, font_size=sp(size), color=color, bold=bold, markup=markup,
-                         size_hint_y=None, height=0, halign="left", valign="top", **kw)
-        self.bind(width=lambda *_: setattr(self, "text_size", (self.width, None)),
-                  texture_size=lambda *_: setattr(self, "height", self.texture_size[1] + dp(4)))
+APP_VERSION = "0.17"
+TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
+              "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
+              "education": "report", "travel": "airplane", "legal": "shield", "family": "home",
+              "wellbeing": "lightning-bolt", "spiritual": "sparkle", "general": "compass"}
+BAND_WORD = {"favourable": "Favourable", "mixed": "Mixed", "unfavourable": "Unfavourable"}
+BAND_ICON = {"good": "check-circle", "mixed": "alert-circle", "hard": "close-circle"}
 
 
-def button(text, on_press, primary=False, height=52):
-    b = Button(text=text, size_hint_y=None, height=dp(height), font_size=sp(16),
-               background_normal="", background_down="",
-               background_color=ACCENT if primary else CARD, color=TEXT,
-               halign="center", valign="middle")
-    b.bind(width=lambda *_: setattr(b, "text_size", (b.width - dp(24), None)))
-    b.bind(on_release=lambda *_: on_press())
-    return b
+def esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("[", "&bl;").replace("]", "&br;")
 
 
-def field(hint, input_type="text"):
-    return TextInput(hint_text=hint, multiline=False, size_hint_y=None, height=dp(48), font_size=sp(17),
-                     background_color=CARD, foreground_color=TEXT, hint_text_color=MUTED,
-                     cursor_color=ACCENT, padding=(dp(12), dp(12)), input_type=input_type,
-                     write_tab=False)
+def chips(items):
+    """A wrapping row of chips."""
+    box = StackLayout(size_hint_y=None, spacing=dp(8), padding=(dp(2), dp(4)))
+    box.bind(minimum_height=box.setter("height"))
+    for w in items:
+        box.add_widget(w)
+    return box
 
 
-def digits(hint, maxlen, width):
-    """A digits-only box that opens the number pad, keeps at most maxlen digits."""
-    f = TextInput(hint_text=hint, multiline=False, size_hint=(width, None), height=dp(52), font_size=sp(19),
-                  background_color=CARD, foreground_color=TEXT, hint_text_color=MUTED, cursor_color=ACCENT,
-                  padding=(dp(8), dp(13)), halign="center", input_type="number", input_filter="int",
-                  write_tab=False)
-    f.maxlen = maxlen
-    f.next_box = None
-
-    def _limit(inst, val):
-        if len(val) > inst.maxlen:
-            inst.text = val[:inst.maxlen]
-        elif len(val) == inst.maxlen and inst.next_box is not None and inst.focus:
-            inst.next_box.focus = True  # jump to the next box like a phone form
-
-    f.bind(text=_limit)
-    return f
+def info_chip(text, dot=None):
+    return Chip(text, None, dot=dot)
 
 
-def row(*widgets, height=52):
-    r = BoxLayout(size_hint_y=None, height=dp(height), spacing=dp(8))
-    for w in widgets:
-        r.add_widget(w)
-    return r
+def centered(w):
+    box = BoxLayout(orientation="vertical")
+    box.add_widget(Widget())
+    box.add_widget(w)
+    box.add_widget(Widget())
+    return box
 
 
-class DateBoxes(BoxLayout):
+class Scrim(ButtonBehavior, Widget):
+    pass
+
+
+class DateBoxes(Col):
     """Day, month and year boxes on the number pad, with a line that reads the date back."""
 
     def __init__(self, what, years=(1800, 2100), **kw):
-        super().__init__(orientation="vertical", size_hint_y=None, height=dp(56), spacing=dp(4), **kw)
-        self.what, self.years = what, years
-        self.on_change = None
-        self.dd, self.mm, self.yy = digits("DD", 2, 0.27), digits("MM", 2, 0.27), digits("YYYY", 4, 0.46)
-        self.dd.next_box, self.mm.next_box = self.mm, self.yy
-        self.add_widget(row(self.dd, self.mm, self.yy))
-        self.echo = Text("", size=14, color=MUTED)
+        super().__init__(spacing=dp(6), **kw)
+        self.what, self.years, self.on_change = what, years, None
+        self.dd, self.mm, self.yy = (Field(h, digits=n, center=True, size=19) for h, n in
+                                     (("DD", 2), ("MM", 2), ("YYYY", 4)))
+        self.dd.size_hint_x, self.mm.size_hint_x, self.yy.size_hint_x = 0.28, 0.28, 0.44
+        self.dd.input.next_box, self.mm.input.next_box = self.mm.input, self.yy.input
+        self.add_widget(Row(self.dd, self.mm, self.yy, height=dp(52)))
+        self.echo = Txt("", size=13, color=T.MUTED)
         self.add_widget(self.echo)
-        self.bind(minimum_height=self.setter("height"))
         for f in (self.dd, self.mm, self.yy):
-            f.bind(text=lambda *_: self._echo())
+            f.input.bind(text=lambda *_: self._echo())
 
     def empty(self) -> bool:
         return not (self.dd.text or self.mm.text or self.yy.text)
@@ -118,104 +99,133 @@ class DateBoxes(BoxLayout):
         if self.on_change:
             self.on_change()
         if len(self.yy.text) < 4 or not (self.dd.text and self.mm.text):
-            self.echo.text, self.echo.color = "", MUTED
+            self.echo.text, self.echo.color = "", T.MUTED
             return
         try:
-            self.echo.text, self.echo.color = f"{self.value():%A, %d %B %Y}", ACCENT
+            self.echo.text, self.echo.color = f"{self.value():%A, %d %B %Y}", T.ACCENT
         except ValueError as e:
-            self.echo.text, self.echo.color = str(e), ERROR
+            self.echo.text, self.echo.color = str(e), T.TONE["hard"]
 
 
-class TimeBoxes(BoxLayout):
-    """Hour and minute on the number pad plus AM/PM buttons; reads the time back."""
+class TimeBoxes(Col):
+    """Hour and minute with soft up/down chevrons, plus an AM/PM switch; reads the time back."""
 
     def __init__(self, **kw):
-        super().__init__(orientation="vertical", size_hint_y=None, height=dp(56), spacing=dp(4), **kw)
-        self.hh, self.mi = digits("HH", 2, 0.24), digits("MM", 2, 0.24)
-        self.hh.next_box = self.mi
+        super().__init__(spacing=dp(6), **kw)
         self.on_change = None
-        self.am, self.pm = (ToggleButton(text=t, group=f"ampm{id(self)}", size_hint=(0.26, None),
-                                         height=dp(52), font_size=sp(17), background_normal="",
-                                         background_down="", background_color=CARD, color=TEXT,
-                                         allow_no_selection=True) for t in ("AM", "PM"))
-        for t in (self.am, self.pm):
-            t.bind(state=lambda inst, st: (setattr(inst, "background_color", ACCENT if st == "down" else CARD),
-                                           self._echo()))
-        self.add_widget(row(self.hh, self.mi, self.am, self.pm))
-        self.echo = Text("", size=14, color=MUTED)
+        self.hh = Stepper("HH", 1, 12, on_change=self._echo)
+        self.mi = Stepper("MM", 0, 59, on_change=self._echo)
+        self.hh.field.input.next_box = self.mi.field.input
+        self.seg = Segmented(["AM", "PM"], on_change=self._echo, height=56)
+        self.hh.size_hint_x, self.mi.size_hint_x, self.seg.size_hint_x = 0.3, 0.3, 0.4
+        self.add_widget(Row(self.hh, self.mi, self.seg, height=dp(56), spacing=dp(8)))
+        self.echo = Txt("", size=13, color=T.MUTED)
         self.add_widget(self.echo)
-        self.bind(minimum_height=self.setter("height"))
-        for f in (self.hh, self.mi):
-            f.bind(text=lambda *_: self._echo())
+        for f in (self.hh.field, self.mi.field):
+            f.input.bind(text=lambda *_: self._echo())
 
     def ampm(self):
-        return "AM" if self.am.state == "down" else "PM" if self.pm.state == "down" else None
+        return self.seg.value or None
 
     def value(self) -> str:
-        return appcore.build_time(self.hh.text, self.mi.text, self.ampm())
+        return appcore.build_time(self.hh.field.text, self.mi.field.text, self.ampm())
 
     def set(self, hm: str):
         h, m = map(int, hm.split(":"))
-        self.hh.text, self.mi.text = str((h % 12) or 12), f"{m:02d}"
-        (self.pm if h >= 12 else self.am).state = "down"
+        self.hh.field.text, self.mi.field.text = str((h % 12) or 12), f"{m:02d}"
+        want = "PM" if h >= 12 else "AM"
+        if self.seg.value != want:
+            self.seg.choose(want)
 
     def _echo(self):
         if self.on_change:
             self.on_change()
-        if not self.hh.text:
-            self.echo.text = "Tap AM or PM, or type 24-hour time like 16:20."
-            self.echo.color = MUTED
+        if not self.hh.field.text:
+            self.echo.text, self.echo.color = "Pick AM or PM, or type 24-hour time like 16:20.", T.MUTED
             return
         try:
             v = self.value()
-            self.echo.text, self.echo.color = f"Time of birth: {appcore.show_time(v)} ({v})", ACCENT
+            self.echo.text, self.echo.color = f"Time of birth: {appcore.show_time(v)} ({v})", T.ACCENT
         except ValueError as e:
-            self.echo.text, self.echo.color = str(e), ERROR
+            self.echo.text, self.echo.color = str(e), T.TONE["hard"]
 
-
-class Page(BoxLayout):
-    """A scrolling column: title, then whatever the screen adds."""
-
-    def __init__(self, **kw):
-        super().__init__(orientation="vertical", **kw)
-        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(4))
-        self.col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
-                             padding=(dp(16), dp(16), dp(16), dp(24)))
-        self.col.bind(minimum_height=self.col.setter("height"))
-        self.scroll.add_widget(self.col)
-        self.add_widget(self.scroll)
-
-    def clear(self):
-        self.col.clear_widgets()
-        self.scroll.scroll_y = 1
-
-    def add(self, w):
-        self.col.add_widget(w)
-        return w
-
-
-# ---- the app --------------------------------------------------------------
 
 class AstroApp(App):
     title = "Astro"
 
+    # ---------------------------------------------------------------- frame
     def build(self):
-        Window.clearcolor = BG
+        Window.clearcolor = T.BG
         Window.softinput_mode = "below_target"
         Window.bind(on_keyboard=self._on_key)
         self.person: appcore.Person | None = None
         self.picked_place = None
         self.busy = False
+        self.is_root = False
         self.sync = getattr(self, "sync", False)  # tests run engine work inline
         self.event_dates: dict = {}
+        self.recent: list[dict] = []
         self.stack: list = []
-        self.page = Page()
-        # Load the town list in the background; it takes a few seconds on a phone.
+        self.cache: dict = {}
+        self.root_widget = FloatLayout()
+        main = BoxLayout(orientation="vertical")
+        self.bar = BoxLayout(size_hint_y=None, height=dp(64), padding=(dp(12), dp(8)), spacing=dp(10))
+        self.bar_btn = IconTap("menu", self.bar_press, size=28)
+        self.bar_btn.size_hint_x, self.bar_btn.width = None, dp(44)
+        self.bar_title = Label(text="Astro", bold=True, font_size=sp(21), color=T.INK, halign="left",
+                               valign="middle", shorten=True)
+        self.bar_title.bind(size=lambda *_: setattr(self.bar_title, "text_size", self.bar_title.size))
+        self.bar.add_widget(self.bar_btn)
+        self.bar.add_widget(self.bar_title)
+        main.add_widget(self.bar)
+        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), bar_color=T.rgba(T.ACCENT, 0.5))
+        self.col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(16),
+                             padding=(dp(18), dp(10), dp(18), dp(36)))
+        self.col.bind(minimum_height=self.col.setter("height"))
+        self.scroll.add_widget(self.col)
+        main.add_widget(self.scroll)
+        self.root_widget.add_widget(main)
+        self._build_drawer()
         threading.Thread(target=appcore.warm_up, daemon=True).start()
         self.go(self.show_birth)
-        return self.page
+        return self.root_widget
 
-    # navigation
+    @property
+    def page(self):  # app.page.col is the page column
+        return self
+
+    def add(self, w):
+        self.col.add_widget(w)
+        return w
+
+    def header(self, title, root=False, sub=None):
+        self.col.clear_widgets()
+        self.scroll.scroll_y = 1
+        self.bar_title.text = title
+        self.is_root = root
+        can_back = len(self.stack) > 1 and not root
+        self.bar_btn.icon = "back" if can_back else "menu"
+        self.bar_btn.text = T.ICONS[self.bar_btn.icon]
+        self.bar_btn.opacity = 1 if (self.person or can_back) else 0
+        if sub:
+            self.add(Txt(sub, size=14, color=T.MUTED))
+
+    def bar_press(self):
+        if self.bar_btn.icon == "back":
+            self.back()
+        elif self.person:
+            self.open_drawer()
+
+    def section(self, text, icon=None):
+        r = Row(height=dp(30), spacing=dp(6))
+        if icon:
+            r.add_widget(Icon(icon, size=18, color=T.ACCENT, box=dp(24)))
+        lab = Label(text=text, bold=True, font_size=sp(17), color=T.INK, halign="left", valign="middle")
+        lab.bind(size=lambda *_: setattr(lab, "text_size", lab.size))
+        r.add_widget(lab)
+        self.add(r)
+
+    # ---------------------------------------------------------------- navigation
     def go(self, render):
         self.stack.append(render)
         render()
@@ -228,13 +238,29 @@ class AstroApp(App):
         return True
 
     def home(self):
+        self.close_drawer(animate=False)
         self.stack = [self.show_birth, self.show_home]
         self.show_home()
+
+    def open_root(self, render):
+        """A destination from the side menu: Back from there goes home."""
+        self.close_drawer(animate=False)
+        if render == self.show_home:
+            return self.home()
+        self.stack = [self.show_birth, self.show_home]
+        self.go(render)
 
     def _on_key(self, _win, key, *_):
         if key != 27:  # Android back key
             return False
-        return True if self.busy else self.back()  # while working, ignore it instead of closing the app
+        if self.drawer_open:
+            self.close_drawer()
+            return True
+        if self.busy:
+            return True  # ignore while working, instead of closing the app
+        if self.person and len(self.stack) == 2:
+            return False  # on home: leave the app
+        return self.back()
 
     def bg(self, work, done):
         """Run work() off the main thread and pass its result to done() on the main thread."""
@@ -248,28 +274,15 @@ class AstroApp(App):
 
         threading.Thread(target=job, daemon=True).start()
 
-    def header(self, title, sub=None):
-        p = self.page
-        p.clear()
-        p.add(Text(escape_markup(title), size=22, bold=True, markup=True))
-        if sub:
-            p.add(Text(sub, size=14, color=MUTED))
-
-    def nav(self, home=True):
-        row = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(10))
-        if len(self.stack) > 1:
-            row.add_widget(button("Back", self.back))
-        if home and self.person:
-            row.add_widget(button("Home", self.home))
-        self.page.add(row)
-
-    def run_bg(self, title, work):
-        """Run engine work off the main thread, then show its text as a result page."""
+    def run_bg(self, title, work, render, root=False):
+        """Show a loading card, run engine work, then render(result) under the title."""
         if self.busy:
             return
         self.busy = True
-        self.header(title)
-        self.page.add(Text("Working it out…", color=MUTED))
+        self.header(title, root=root)
+        load = self.add(Card())
+        load.add_widget(Row(Well(icon="shimmer", size=44, mode="inset"),
+                            centered(Txt("Reading the sky for you…", size=16, color=T.MUTED)), height=dp(50)))
 
         def job():
             try:
@@ -279,30 +292,136 @@ class AstroApp(App):
             except Exception:  # keep the app alive and show what went wrong
                 return None, "Something went wrong in the engine:\n" + traceback.format_exc(limit=3)
 
-        self.bg(job, lambda r: self._done(title, *r))
+        def done(res):
+            self.busy = False
+            data, err = res
+            if err:
+                self.stack.pop()
+                self.stack[-1]()
+                self.col.add_widget(self.err_card(err), index=len(self.col.children))
+                self.scroll.scroll_y = 1
+                return
 
-    def _done(self, title, text, err):
-        self.busy = False
-        if err:
-            self.stack.pop()  # drop the failed page; go back to where the person was
-            self.stack[-1]()
-            self.page.col.add_widget(Text(err, color=ERROR), index=len(self.page.col.children) - 1)
-            self.page.scroll.scroll_y = 1
+            def page():
+                self.header(title, root=root)
+                render(data)
+
+            self.stack[-1] = page
+            page()
+
+        self.bg(job, done)
+
+    def err_card(self, msg):
+        c = Card(fill=T.TONE_SOFT["hard"])
+        c.add_widget(Row(Icon("alert-circle", color=T.TONE["hard"]), Txt(msg, color=T.TONE["hard"])))
+        return c
+
+    # ---------------------------------------------------------------- side menu
+    def _build_drawer(self):
+        self.drawer_open = False
+        self.scrim = Scrim(opacity=0, disabled=True)
+        with self.scrim.canvas:
+            Color(0.1, 0.12, 0.2, 0.35)
+            self._scrim_rect = Rectangle()
+        self.scrim.bind(pos=lambda *_: setattr(self._scrim_rect, "pos", self.scrim.pos),
+                        size=lambda *_: setattr(self._scrim_rect, "size", self.scrim.size),
+                        on_release=lambda *_: self.close_drawer())
+        self.root_widget.add_widget(self.scrim)
+        self.panel = BoxLayout(orientation="vertical", size_hint=(None, 1), width=min(dp(330), Window.width * 0.86))
+        with self.panel.canvas.before:
+            Color(*T.BG)
+            self._panel_rect = Rectangle()
+        self.panel.bind(pos=lambda *_: setattr(self._panel_rect, "pos", self.panel.pos),
+                        size=lambda *_: setattr(self._panel_rect, "size", self.panel.size))
+        self.panel.x = -self.panel.width - dp(20)
+        sv = ScrollView(do_scroll_x=False)
+        self.menu = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(12),
+                              padding=(dp(16), dp(22), dp(16), dp(24)))
+        self.menu.bind(minimum_height=self.menu.setter("height"))
+        sv.add_widget(self.menu)
+        self.panel.add_widget(sv)
+        self.root_widget.add_widget(self.panel)
+
+    def menu_items(self):
+        pr = self.person
+        now = datetime.now(pr.tz)
+        y = now.year + (1 if now.month >= 11 else 0)
+        return [
+            ("For you", [("Home", "home", self.show_home), ("Ask a question", "chat", self.show_topics),
+                         ("Type your own question", "pencil", self.show_free_text),
+                         ("Recent answers", "history", self.show_recent)]),
+            ("Timeline", [(f"{y}: card by card", "calendar-star", lambda: self.show_year(y)),
+                          (f"{y + 1}: card by card", "calendar-star", lambda: self.show_year(y + 1)),
+                          ("Next 3 months", "calendar-range", self.show_months),
+                          ("Today in detail", "sunny", self.show_today)]),
+            ("Charts and reports", [("Birth charts (D1, D9…)", "grid", self.show_charts),
+                                    ("Planet positions", "orbit", self.show_planets),
+                                    ("Dasha periods", "progress", self.show_dasha),
+                                    ("Panchang today", "moon", self.show_panchang),
+                                    ("Numerology", "numeric", self.show_numerology)]),
+            ("Settings", [("Change birth details", "account-edit", None),
+                          ("About Astro", "info", self.show_about)]),
+        ]
+
+    def _fill_menu(self):
+        m, pr = self.menu, self.person
+        m.clear_widgets()
+        head = Card(fill=T.ACCENT)
+        head.add_widget(Txt(pr.name or "Your chart", size=19, bold=True, color=T.WHITE))
+        head.add_widget(Txt(f"{pr.born:%d %b %Y} · {appcore.show_time(pr.time_hm)}\n{pr.place.name}", size=13,
+                            color=T.rgba(T.WHITE, 0.85)))
+        m.add_widget(head)
+        for gname, items in self.menu_items():
+            m.add_widget(Txt(gname.upper(), size=12, bold=True, color=T.FAINT))
+            for label, icon, fn in items:
+                badge = len(self.recent) if label == "Recent answers" and self.recent else None
+                act = self.change_birth if fn is None else (lambda fn=fn: self.open_root(fn))
+                m.add_widget(Tile(label, act, icon=icon, badge=badge, chevron=False, height=dp(56)))
+
+    def open_drawer(self):
+        if not self.person:
             return
-        self.stack[-1] = lambda: self.show_result(title, text)
-        self.show_result(title, text)
+        self._fill_menu()
+        self.drawer_open = True
+        self.scrim.disabled = False
+        Animation(opacity=1, d=0.2).start(self.scrim)
+        Animation(x=0, d=0.25, t="out_cubic").start(self.panel)
 
-    # screens
+    def close_drawer(self, animate=True):
+        self.drawer_open = False
+        self.scrim.disabled = True
+        Animation.cancel_all(self.scrim)
+        Animation.cancel_all(self.panel)
+        if animate:
+            Animation(opacity=0, d=0.2).start(self.scrim)
+            Animation(x=-self.panel.width - dp(20), d=0.22, t="in_cubic").start(self.panel)
+        else:
+            self.scrim.opacity = 0
+            self.panel.x = -self.panel.width - dp(20)
+
+    # ---------------------------------------------------------------- birth details
     def show_birth(self):
-        self.header("Birth details", "Used only while the app is open. Nothing is saved or sent anywhere.")
-        p = self.page
-        self.f_name = p.add(field("Name (optional, for numerology)"))
-        p.add(Text("Date of birth (day, month, year)", size=14, color=MUTED))
-        self.f_date = p.add(DateBoxes("date of birth"))
-        p.add(Text("Time of birth", size=14, color=MUTED))
-        self.f_time = p.add(TimeBoxes())
-        p.add(Text("Town of birth", size=14, color=MUTED))
-        self.f_place = p.add(field("e.g. Udupi, or Mangaluru, Karnataka"))
+        self.header("Astro")
+        hero = self.add(Card(fill=T.ACCENT))
+        hero.add_widget(Txt("Your birth details", size=24, bold=True, color=T.WHITE))
+        hero.add_widget(Txt("Used only while the app is open. Nothing is saved or sent anywhere.", size=14,
+                            color=T.rgba(T.WHITE, 0.85)))
+        card = self.add(Card(spacing=dp(10)))
+        self.f_name = Field("Name (optional, for numerology)")
+        card.add_widget(self.f_name)
+        card.add_widget(Txt("Date of birth", size=14, bold=True, color=T.MUTED))
+        self.f_date = DateBoxes("date of birth")
+        card.add_widget(self.f_date)
+        card.add_widget(Txt("Time of birth", size=14, bold=True, color=T.MUTED))
+        self.f_time = TimeBoxes()
+        card.add_widget(self.f_time)
+        card.add_widget(Txt("Town of birth", size=14, bold=True, color=T.MUTED))
+        self.f_place = Field("e.g. Udupi, or Mangaluru, Karnataka")
+        card.add_widget(self.f_place)
+        card.add_widget(Pill("Find town", self.search_place, icon="search", height=46, size=15))
+        self.place_box = Col(spacing=dp(10))
+        card.add_widget(self.place_box)
+        self.birth_err = Txt("", color=T.TONE["hard"])
         if self.person:
             self.f_name.text = self.person.name or ""
             self.f_date.set(self.person.born)
@@ -310,23 +429,18 @@ class AstroApp(App):
             self.f_place.text = self.person.place.name
         self.f_time._echo()
         self._after_pick = None
-        clear = lambda: setattr(self.birth_err, "text", "") if hasattr(self, "birth_err") else None  # noqa: E731
+        clear = lambda: setattr(self.birth_err, "text", "")  # noqa: E731
         self.f_date.on_change = self.f_time.on_change = clear
-        self.f_place.bind(on_text_validate=lambda *_: self.search_place())
-        self.f_place.bind(text=lambda *_: self._place_edited())
-        p.add(button("Find town", self.search_place))
-        self.place_box = p.add(BoxLayout(orientation="vertical", size_hint_y=None, height=0, spacing=dp(8)))
-        self.place_box.bind(minimum_height=self.place_box.setter("height"))
+        self.f_place.input.bind(on_text_validate=lambda *_: self.search_place(),
+                                text=lambda *_: (self._place_edited(), clear()))
         if self.picked_place:
             self._show_picked()
-        self.birth_err = p.add(Text("", color=ERROR))
-        self.f_place.bind(text=lambda *_: clear())
-        p.add(button("Continue", self.submit_birth, primary=True))
-        p.add(Text(f"Astro {APP_VERSION}. Likelihoods from classical chart rules, not certainties. "
-                   "No AI and no internet are used.", size=12, color=MUTED))
+        card.add_widget(self.birth_err)
+        card.add_widget(Pill("Continue", self.submit_birth, primary=True))
+        self.add(Txt(f"Astro {APP_VERSION}. Likelihoods from classical chart rules, not certainties. "
+                     "No AI and no internet are used.", size=12, color=T.FAINT))
 
     def _place_edited(self):
-        # Typing a different town drops the earlier pick, so an old town is never used by mistake.
         if self.picked_place and self.f_place.text.strip() != self.picked_place.name:
             self.picked_place = None
             self.place_box.clear_widgets()
@@ -335,14 +449,13 @@ class AstroApp(App):
         self._after_pick = None
         self.picked_place = None
         self.place_box.clear_widgets()
-        self.place_box.add_widget(Text("Looking up…", color=MUTED))
+        self.place_box.add_widget(Txt("Looking up…", color=T.MUTED))
         text = self.f_place.text
         self.bg(lambda: appcore.find_places(text), lambda r: self._place_results(*r, then=then))
 
     def _place_results(self, hits, msg, then=None):
         self.place_box.clear_widgets()
         if msg:
-            self.place_box.add_widget(Text(msg, color=ERROR))
             self._show_err(msg)
             return
         if len(hits) == 1:
@@ -350,17 +463,17 @@ class AstroApp(App):
             if then:
                 then()
             return
-        self.place_box.add_widget(Text("Tap the right town:", size=14, color=MUTED))
+        self.place_box.add_widget(Txt("Tap the right town:", size=13, color=T.MUTED))
         for h in hits[:6]:
-            self.place_box.add_widget(button(h.label(), lambda h=h: self._pick(h), height=60))
+            self.place_box.add_widget(Tile(h.label(), lambda h=h: self._pick(h), icon="pin", chevron=False))
         if then:
-            self._after_pick = then  # tapping a town carries on to the next page
+            self._after_pick = then
             self._show_err("Several towns have that name. Tap the right one.")
 
     def _pick(self, hit):
         self.picked_place = hit
         self.f_place.text = hit.name
-        self.picked_place = hit  # setting the text above must not drop the pick
+        self.picked_place = hit
         self.place_box.clear_widgets()
         self._show_picked()
         self.birth_err.text = ""
@@ -369,11 +482,13 @@ class AstroApp(App):
             then()
 
     def _show_picked(self):
-        self.place_box.add_widget(Text("Place: " + self.picked_place.label(), color=ACCENT))
+        self.place_box.add_widget(Row(Icon("check-circle", color=T.TONE["good"]),
+                                      centered(Txt(self.picked_place.label(), size=14, color=T.TONE["good"],
+                                                   bold=True)), height=dp(44)))
 
     def _show_err(self, msg):
         self.birth_err.text = msg
-        self.page.scroll.scroll_to(self.birth_err, padding=dp(80), animate=False)
+        self.scroll.scroll_to(self.birth_err, padding=dp(80), animate=False)
 
     def submit_birth(self):
         try:
@@ -386,7 +501,7 @@ class AstroApp(App):
             if not self.f_place.text.strip():
                 self._show_err("Please type the town of birth.")
                 return
-            self.search_place(then=self.submit_birth)  # look it up for them; continues if only one town fits
+            self.search_place(then=self.submit_birth)
             return
         try:
             self.person = appcore.make_person(born, hm, self.picked_place, self.f_name.text)
@@ -396,63 +511,132 @@ class AstroApp(App):
         except Exception:
             self._show_err("Could not build the chart:\n" + traceback.format_exc(limit=2))
             return
-        self.event_dates = {}
+        self.event_dates, self.cache = {}, {}
         self.go(self.show_home)
 
-    def show_home(self):
-        pr = self.person
-        self.header("What would you like to know?", pr.summary())
-        now = datetime.now(pr.tz)
-        year = now.year + (1 if now.month >= 11 else 0)  # late in the year, show next year first
-        p = self.page
-        p.add(button("Ask a question (guided menu)", lambda: self.go(self.show_topics), primary=True))
-        p.add(button("Type your own question", lambda: self.go(self.show_free_text)))
-        p.add(button("Today", lambda: self.go(lambda: self.run_bg("Today", lambda: appcore.today(pr)))))
-        p.add(button("Next 3 months, period by period",
-                     lambda: self.go(lambda: self.run_bg("Next 3 months", lambda: appcore.next_months(pr, 3)))))
-        for y in (year, year + 1):
-            p.add(button(f"{y}: likely situations, window by window",
-                         lambda y=y: self.go(lambda: self.run_bg(f"{y} situations",
-                                                                 lambda: appcore.year_situations(pr, y)))))
-        p.add(button("Numerology", lambda: self.go(lambda: self.run_bg("Numerology",
-                                                                       lambda: appcore.numerology_text(pr)))))
-        p.add(button("Change birth details", self.change_birth))
-
     def change_birth(self):
+        self.close_drawer(animate=False)
         self.stack = [self.show_birth]
         self.show_birth()
 
-    def show_list(self, title, items, sub=None):
-        self.header(title, sub)
-        for label, action in items:
-            self.page.add(button(label, action, height=56))
-        self.nav()
+    # ---------------------------------------------------------------- home
+    def show_home(self):
+        pr = self.person
+        self.run_bg("Today", lambda: appcore.home_view(pr), self._render_home, root=True)
 
+    def _hero_day(self, d, ring=96):
+        tone = d["tone"]
+        hero = self.add(Card(orientation="horizontal", spacing=dp(14), padding=(dp(18), dp(18))))
+        hero.add_widget(Ring(d["overall"] / 10, T.TONE[tone], f"{d['overall']:.1f}", size=ring))
+        hc = Col(spacing=dp(3))
+        hc.add_widget(Txt(f"{d['date']:%A, %d %B}", size=13, color=T.MUTED))
+        hc.add_widget(Txt(f"A {d['band']} day", size=23, bold=True, color=T.TONE[tone]))
+        hc.add_widget(Txt(f"Moon in {d['nakshatra']} · {d['paksha']} {d['tithi']}", size=13, color=T.MUTED))
+        hc.add_widget(Txt(f"{d['tara']} tara from your birth star", size=13, color=T.MUTED))
+        hero.add_widget(centered(hc))
+        return hero
+
+    def _render_home(self, hv):
+        d = hv["day"]
+        self._hero_day(d)
+        self.section("Life areas today", "sparkle")
+        card = self.add(Card(spacing=dp(12)))
+        for a in d["areas"]:
+            self._area_bar(card, a["label"], a["icon"], a["score"], a["tone"], a["band"])
+        card.add_widget(Pill("See why", lambda: self.go(self.show_today), icon="bulb", height=42, size=14))
+        self.section("Hours today", "clock")
+        self.add(chips([info_chip(self._hour(h), dot=T.TONE["good"]) for h in d["best_hours"][:4]]
+                       + [info_chip(self._hour(h), dot=T.TONE["hard"]) for h in d["caution_hours"][:2]]))
+        self.section("Your running period", "progress")
+        card = self.add(Card(spacing=dp(10)))
+        for r in hv["dasha"]:
+            self._dasha_row(card, r)
+        if hv["coming"]:
+            self.section("Coming up", "calendar-star")
+            for it in hv["coming"]:
+                self.add(self._scene_card(it))
+        self.section("Explore", "compass")
+        today = date.today()
+        y = today.year + (1 if today.month >= 11 else 0)
+        for label, icon, fn in (("Ask a question", "chat", self.show_topics),
+                                (f"{y}, card by card", "calendar-star", lambda: self.show_year(y)),
+                                ("Birth charts", "grid", self.show_charts),
+                                ("Numerology", "numeric", self.show_numerology)):
+            self.add(Tile(label, lambda fn=fn: self.open_root(fn), icon=icon))
+
+    @staticmethod
+    def _hour(h):
+        t, _, who = h.partition(" (")
+        return f"{t}  {who.rstrip(')').replace(' hora', '')}"
+
+    def _area_bar(self, parent, label, icon, score, tone, band):
+        r = Row(height=dp(40), spacing=dp(10))
+        r.add_widget(Well(icon=icon, size=36, color=T.TONE[tone], mode="inset"))
+        c = Col(spacing=dp(4))
+        top = Row(height=dp(18))
+        lab = Label(text=label, bold=True, font_size=sp(14), color=T.INK, halign="left", valign="middle")
+        lab.bind(size=lambda *_: setattr(lab, "text_size", lab.size))
+        top.add_widget(lab)
+        top.add_widget(Label(text=band, font_size=sp(13), color=T.TONE[tone], halign="right", valign="middle",
+                             size_hint_x=None, width=dp(64), text_size=(dp(64), None)))
+        c.add_widget(top)
+        c.add_widget(Bar(score / 10, T.TONE[tone], height=10))
+        r.add_widget(centered(c))
+        parent.add_widget(r)
+
+    def _dasha_row(self, parent, r):
+        row = Row(height=dp(56), spacing=dp(12))
+        row.add_widget(Well(planet=r["lord"], size=44))
+        c = Col(spacing=dp(4))
+        c.add_widget(Txt(f"{r['lord']} {r['level'].lower()}", size=15, bold=True))
+        c.add_widget(Txt(f"{r['start']:%b %Y} – {r['end']:%d %b %Y}", size=12, color=T.MUTED))
+        c.add_widget(Bar(r["progress"], T.PLANET.get(r["lord"], ("", T.ACCENT))[1], height=8))
+        row.add_widget(centered(c))
+        parent.add_widget(row)
+
+    # ---------------------------------------------------------------- questions
     def show_topics(self):
-        self.show_list("Pick a topic", [(t, lambda k=k, t=t: self.go(lambda: self.show_subs(k, t)))
-                                        for k, t in appcore.categories()])
+        self.header("Ask a question", root=True,
+                    sub="Pick a topic. Each answer weighs your birth chart, running period, transits and the "
+                        "moment you ask.")
+        for k, t in appcore.categories():
+            n = len(appcore.subtopics(k))
+            self.add(Tile(t, lambda k=k, t=t: self.go(lambda: self.show_subs(k, t)),
+                          icon=TOPIC_ICON.get(k, "sparkle"), sub=f"{n} {'topic' if n == 1 else 'topics'}"))
 
     def show_subs(self, cat, cat_title):
-        self.show_list(cat_title, [(t, lambda k=k, t=t: self.go(lambda: self.show_questions(cat, k, t)))
-                                   for k, t in appcore.subtopics(cat)])
+        self.header(cat_title)
+        for k, t in appcore.subtopics(cat):
+            qs = appcore.question_list(cat, k)
+            self.add(Tile(t, lambda k=k, t=t: self.go(lambda: self.show_questions(cat, k, t)),
+                          icon=TOPIC_ICON.get(cat, "sparkle"), sub=f"{len(qs)} questions"))
 
     def show_questions(self, cat, sub, sub_title):
-        self.show_list(sub_title, [(q["q"], lambda q=q: self.open_question(q))
-                                   for q in appcore.question_list(cat, sub)])
+        self.header(sub_title)
+        for q in appcore.question_list(cat, sub):
+            self.add(Tile(q["q"], lambda q=q: self.open_question(q), icon="chat",
+                          sub="Asks for a date" if q.get("ask") == "event" else None))
 
     def open_question(self, leaf, asked=None):
         if leaf.get("ask") == "event":
             self.go(lambda: self.show_event(leaf, asked))
         else:
-            self.go(lambda: self.run_bg("Answer", lambda: appcore.ask(self.person, leaf["id"], asked=asked)))
+            self.go(lambda: self.run_bg("Answer", lambda: appcore.ask_view(self.person, leaf["id"], asked=asked),
+                                        self._render_answer))
 
     def show_event(self, leaf, asked):
-        self.header(leaf["q"], "A date makes the answer sharper. Leave it empty to scan the next 18 months.")
-        p = self.page
-        p.add(Text(leaf.get("ask_text", "Date that matters:"), color=MUTED, size=15))
-        boxes = p.add(DateBoxes("date", years=(1900, 2200)))
+        self.header("One more detail")
+        card = self.add(Card(spacing=dp(10)))
+        card.add_widget(Txt(leaf["q"], size=19, bold=True))
+        card.add_widget(Txt(leaf.get("ask_text", "Date that matters:"), size=14, color=T.MUTED))
+        boxes = DateBoxes("date", years=(1900, 2200))
+        card.add_widget(boxes)
         if leaf["id"] in self.event_dates:
             boxes.set(self.event_dates[leaf["id"]])
+        err = Txt("", color=T.TONE["hard"])
+        card.add_widget(err)
+        card.add_widget(Txt("A date makes the answer sharper. Leave it empty to scan the next 18 months.", size=13,
+                            color=T.FAINT))
 
         def answer():
             if boxes.empty():
@@ -464,21 +648,72 @@ class AstroApp(App):
                     err.text = str(e)
                     return
                 self.event_dates[leaf["id"]] = ev
-            self.go(lambda: self.run_bg("Answer", lambda: appcore.ask(self.person, leaf["id"], ev, asked=asked)))
+            self.go(lambda: self.run_bg("Answer", lambda: appcore.ask_view(self.person, leaf["id"], ev,
+                                                                           asked=asked), self._render_answer))
 
-        err = p.add(Text("", color=ERROR))
-        p.add(button("Answer", answer, primary=True))
-        self.nav()
+        card.add_widget(Pill("Answer", answer, primary=True))
+
+    def _render_answer(self, a, remember=True):
+        if a.get("plain_only"):
+            self.add(Card()).add_widget(Txt(a["text"]))
+            return
+        if remember and (not self.recent or self.recent[0] is not a):
+            self.recent.insert(0, a)
+            del self.recent[20:]
+        tone = T.BAND_TONE[a["band"]]
+        q = self.add(Card(spacing=dp(6)))
+        q.add_widget(Txt(a["path"], size=12, color=T.MUTED, bold=True))
+        q.add_widget(Txt(a["question"], size=19, bold=True))
+        if a.get("event"):
+            q.add_widget(Txt(f"Date checked: {a['event']:%d %b %Y}", size=13, color=T.ACCENT))
+        v = self.add(Card(fill=T.TONE_SOFT[tone], orientation="horizontal", spacing=dp(14)))
+        v.add_widget(centered(Well(icon=BAND_ICON[tone], size=52, color=T.TONE[tone])))
+        vc = Col(spacing=dp(4))
+        vc.add_widget(Txt(BAND_WORD[a["band"]], size=22, bold=True, color=T.TONE[tone]))
+        vc.add_widget(Txt(a["say"] + ".", size=15))
+        v.add_widget(vc)
+        w = self.add(Card(orientation="horizontal", spacing=dp(14)))
+        w.add_widget(Well(icon="calendar-range", size=46, mode="inset"))
+        wc = Col(spacing=dp(2))
+        wc.add_widget(Txt("Likely window", size=13, color=T.MUTED, bold=True))
+        wc.add_widget(Txt(a["window"][:1].upper() + a["window"][1:], size=18, bold=True, color=T.ACCENT))
+        w.add_widget(centered(wc))
+        self.section("Why the engine says this", "bulb")
+        for ch in a["checks"]:
+            t = "good" if ch["score"] > 0 else "hard" if ch["score"] < 0 else "mixed"
+            c = self.add(Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(12))))
+            box = BoxLayout(orientation="vertical", size_hint=(None, 1), width=dp(14))
+            box.add_widget(Dot(T.TONE[t], 12))
+            box.add_widget(Widget())
+            c.add_widget(box)
+            cc = Col(spacing=dp(3))
+            cc.add_widget(Txt(ch["label"], size=14, bold=True))
+            cc.add_widget(Txt(ch["text"], size=13, color=T.MUTED))
+            c.add_widget(cc)
+        strength = max(0.0, min(1.0, (a["score"] + 4) / 10))
+        s = self.add(Card(spacing=dp(6)))
+        s.add_widget(Txt(f"Overall strength {a['score']:+.1f}", size=14, bold=True))
+        s.add_widget(Bar(strength, T.TONE[tone], height=12))
+        s.add_widget(Txt("Favourable needs 2.5 or more, with the chart promising it and a linked period running.",
+                         size=12, color=T.FAINT))
+        if a.get("note"):
+            self.add(Card(fill=T.ACCENT_SOFT)).add_widget(Txt(a["note"], size=13))
+        self.add(Txt("A likelihood from chart rules, not a certainty.", size=12, color=T.FAINT, halign="center"))
+        copy = Pill("Copy answer", None, icon="copy", height=46, size=15)
+        copy.action = lambda: (Clipboard.copy(a["text"]), copy.flash("Copied"))
+        self.add(copy)
+        self.add(Pill("Ask another question", lambda: self.open_root(self.show_topics), primary=True, height=48))
 
     def show_free_text(self):
-        self.header("Type your question", "Example: I applied for a job, will I get it?")
-        p = self.page
-        self.f_q = p.add(TextInput(hint_text="Your question", size_hint_y=None, height=dp(110),
-                                   font_size=sp(17), background_color=CARD, foreground_color=TEXT,
-                                   hint_text_color=MUTED, cursor_color=ACCENT, padding=(dp(12), dp(12))))
-        self.q_err = p.add(Text("", color=ERROR))
-        p.add(button("Find the question", self.match_free_text, primary=True))
-        self.nav()
+        self.header("Type your question", root=True)
+        card = self.add(Card(spacing=dp(10)))
+        card.add_widget(Txt("Ask in your own words", size=18, bold=True))
+        card.add_widget(Txt("Example: I applied for a job, will I get it?", size=13, color=T.MUTED))
+        self.f_q = Field("Your question", height=110, multiline=True)
+        card.add_widget(self.f_q)
+        self.q_err = Txt("", color=T.TONE["hard"])
+        card.add_widget(self.q_err)
+        card.add_widget(Pill("Find the question", self.match_free_text, primary=True, icon="search"))
 
     def match_free_text(self):
         text = self.f_q.text.strip()
@@ -486,26 +721,365 @@ class AstroApp(App):
         if msg:
             self.q_err.text = msg
             return
-        self.go(lambda: self.show_list(
-            "Which one do you mean?",
-            [(f"{lf['q']}\n({lf['cat_title']} > {lf['sub_title']})", lambda lf=lf: self.open_question(lf, text))
-             for lf in leaves],
-            "Pick the closest question."))
 
-    def show_result(self, title, text):
-        self.header(title)
-        lines = text.split("\n")
-        body = []
-        for ln in lines:
-            e = escape_markup(ln)
-            if ln.startswith(("Verdict:", "Answer:", "Likely window:")) or ln.endswith(":") and len(ln) < 40:
-                e = f"[b]{e}[/b]"
-            body.append(e)
-        self.page.add(Text("\n".join(body), size=16, markup=True))
-        row = BoxLayout(size_hint_y=None, height=dp(52), spacing=dp(10))
-        row.add_widget(button("Copy text", lambda: Clipboard.copy(text)))
-        self.page.add(row)
-        self.nav()
+        def page():
+            self.header("Which one do you mean?", sub="Pick the closest question.")
+            for lf in leaves:
+                self.add(Tile(lf["q"], lambda lf=lf: self.open_question(lf, text), icon="chat",
+                              sub=f"{lf['cat_title']} › {lf['sub_title']}"))
+
+        self.go(page)
+
+    def show_recent(self):
+        self.header("Recent answers", root=True, sub="Answers from this session. They go when the app closes.")
+        if not self.recent:
+            self.add(Card()).add_widget(Txt("No answers yet. Ask a question to see it here.", color=T.MUTED))
+            return
+        for a in list(self.recent):
+            tone = T.BAND_TONE[a["band"]]
+
+            def again(a=a):
+                self.header("Answer")
+                self._render_answer(a, remember=False)
+
+            self.add(Tile(a["question"], lambda again=again: self.go(again), icon=BAND_ICON[tone],
+                          icon_color=T.TONE[tone], sub=f"{BAND_WORD[a['band']]} · {a['window']}"))
+
+    # ---------------------------------------------------------------- timeline cards
+    def show_year(self, year, big_only=True):
+        pr = self.person
+        key = ("year", year, big_only)
+
+        def work():
+            if key not in self.cache:
+                self.cache[key] = appcore.transit_cards(pr, date(year, 1, 1), date(year + 1, 1, 1), big_only)
+            return self.cache[key]
+
+        self.run_bg(f"{year}, card by card", work, lambda cards: self._render_cards(cards, year, big_only),
+                    root=True)
+
+    def _switch_year(self, year, big_only):
+        self.stack[-1] = lambda: self.show_year(year, big_only)
+        self.show_year(year, big_only)
+
+    def show_months(self):
+        pr = self.person
+        today = datetime.now(pr.tz).date()
+        m = today.month + 3
+        end = date(today.year + (m - 1) // 12, (m - 1) % 12 + 1, min(today.day, 28))
+        self.run_bg("Next 3 months", lambda: appcore.transit_cards(pr, today, end, False),
+                    lambda cards: self._render_cards(cards, None, False), root=True)
+
+    def _render_cards(self, cards, year, big_only):
+        intro = self.add(Card(fill=T.ACCENT_SOFT, spacing=dp(6)))
+        intro.add_widget(Txt("How to read this", size=15, bold=True, color=T.ACCENT))
+        intro.add_widget(Txt("Each card is one stretch of time. A new card starts when a planet moves into a new "
+                             "sign. The grid shows where all nine planets stand for you, and the life areas show "
+                             "what they do together in that stretch.", size=13))
+        if year:
+            self.add(chips([Chip("Big moves", lambda: self._switch_year(year, True), dot=T.ACCENT,
+                                 selected=big_only),
+                            Chip("Every change", lambda: self._switch_year(year, False), dot=T.TONE["mixed"],
+                                 selected=not big_only)]))
+            self.add(Txt("Big moves: a new card when Jupiter, Saturn, Rahu, Ketu or Mars changes sign; faster "
+                         "changes are listed inside. Every change: also when the Sun, Mercury or Venus moves.",
+                         size=12, color=T.FAINT))
+        self.add(chips([info_chip("Supportive", T.TONE["good"]), info_chip("Mixed", T.TONE["mixed"]),
+                        info_chip("Needs care", T.TONE["hard"])]))
+        for i, c in enumerate(cards):
+            self.add(self._transit_card(c, i, len(cards)))
+
+    def _transit_card(self, c, i, n):
+        card = Card(spacing=dp(12), padding=(dp(16), dp(16)))
+        top = Row(height=None, spacing=dp(12))
+        if c["moved"]:
+            top.add_widget(Well(planet=c["moved"], size=58, glyph_size=32))
+        else:
+            top.add_widget(Well(icon="calendar-today", size=58))
+        tc = Col(spacing=dp(2))
+        tc.add_widget(Txt(f"{c['start']:%d %b} – {c['end']:%d %b %Y}", size=17, bold=True))
+        tc.add_widget(Txt(f"{c['days']:.0f} days · card {i + 1} of {n}", size=12, color=T.MUTED))
+        if c["moved"]:
+            frm = f" from {c['from']}" if c["from"] else ""
+            back = " (moving backwards)" if c["retro"] else ""
+            tc.add_widget(Txt(f"{c['moved']} moves{frm} into {c['to']}{back}", size=14, bold=True,
+                              color=T.PLANET[c["moved"]][1]))
+            tc.add_widget(Txt(f"Your {appcore._o(c['house'])} house from the Moon: {c['area']}", size=12,
+                              color=T.MUTED))
+        else:
+            tc.add_widget(Txt("Where the planets stand as this view begins", size=14, bold=True, color=T.ACCENT))
+        top.add_widget(tc)
+        card.add_widget(top)
+        if c["expect"]:
+            ex = Card(mode="inset", spacing=dp(6), padding=(dp(14), dp(12)), radius=dp(16))
+            ex.add_widget(Txt("What you can expect", size=13, bold=True, color=T.ACCENT))
+            for s in c["expect"]:
+                ex.add_widget(Txt(f"•  {s}", size=14))
+            if c.get("care"):
+                ex.add_widget(Txt(f"[font={T.ICON_FONT}]{T.ICONS['shield']}[/font]  {esc(c['care'])}", size=13,
+                                  color=T.TONE["mixed"], markup=True))
+            if c.get("note"):
+                ex.add_widget(Txt(f"[font={T.ICON_FONT}]{T.ICONS['bulb']}[/font]  {esc(c['note'])}", size=13,
+                                  color=T.MUTED, markup=True))
+            card.add_widget(ex)
+        card.add_widget(Txt("All nine planets in this stretch", size=13, bold=True, color=T.MUTED))
+        grid = GridLayout(cols=3, spacing=dp(8), size_hint_y=None, row_default_height=dp(48),
+                          row_force_default=True)
+        grid.bind(minimum_height=grid.setter("height"))
+        for g in c["grid"]:
+            grid.add_widget(self._planet_cell(g))
+        moon = self.person.chart.bodies["Moon"]
+        from jyotish.constants import SIGNS
+        grid.add_widget(self._planet_cell({"planet": "Moon", "sign": SIGNS[moon.sign], "base": True}))
+        card.add_widget(grid)
+        card.add_widget(Txt("Each planet shows its sign and the house it falls in, counted from your Moon sign "
+                            "(the base, house 1). The Moon itself moves every two and a half days, so it is shown "
+                            "in Today. R: moving backwards. Name colour: green helps, red asks for care.",
+                            size=11, color=T.FAINT))
+        card.add_widget(Txt("Your life in this stretch", size=13, bold=True, color=T.MUTED))
+        for a in c["areas"]:
+            card.add_widget(self._area_block(a))
+        extra = []
+        if c["together"]:
+            extra.append("Together: " + "; ".join(c["together"][:4]) + ".")
+        if c["inside"]:
+            extra.append("Inside this stretch: " + "; ".join(c["inside"][:8]) + ".")
+        extra.append(f"Running period: {c['dasha'].replace(' / ', ' › ')}.")
+        for e in extra:
+            card.add_widget(Txt(e, size=12, color=T.MUTED))
+        if c.get("src"):
+            card.add_widget(Txt(f"Source: {c['src']}", size=11, color=T.FAINT))
+        return card
+
+    def _planet_cell(self, g):
+        cell = Cell(orientation="horizontal", spacing=dp(2), padding=(dp(4), dp(4)),
+                    mode="inset" if g.get("moved") else "raised")
+        cell.add_widget(centered(Well(planet=g["planet"], size=28, glyph_size=16, mode="flat")))
+        c = Col(spacing=0)
+        if g.get("base"):
+            c.add_widget(Txt(g["sign"][:3], size=13, bold=True))
+            c.add_widget(Txt("Moon · base", size=10, color=T.ACCENT, bold=True))
+        else:
+            c.add_widget(Txt(f"{g['sign'][:3]} {g['house']}" + (" R" if g["retro"] else ""), size=13, bold=True))
+            c.add_widget(Txt(g["planet"], size=10, color=T.TONE[g["tone"]], bold=True))
+        cell.add_widget(centered(c))
+        return cell
+
+    def _area_block(self, a):
+        steady = a["word"] == "Steady"
+        col = T.MUTED if steady else T.TONE[a["tone"]]
+        blk = Card(spacing=dp(4), padding=(dp(12), dp(10)), radius=dp(16), mode="flat",
+                   fill=T.SURFACE if steady else T.TONE_SOFT[a["tone"]])
+        head = Row(height=dp(26), spacing=dp(8))
+        head.add_widget(Icon(a["icon"], size=18, color=col, box=dp(24)))
+        lab = Label(text=f"[b]{a['label']}[/b]", markup=True, font_size=sp(14), color=T.INK, halign="left",
+                    valign="middle")
+        lab.bind(size=lambda *_: setattr(lab, "text_size", lab.size))
+        head.add_widget(lab)
+        head.add_widget(Label(text=a["word"], bold=True, font_size=sp(12), color=col, size_hint_x=None,
+                              width=dp(86), halign="right", valign="middle", text_size=(dp(86), None)))
+        blk.add_widget(head)
+        for ln in a["lines"]:
+            blk.add_widget(Txt(ln["text"], size=13, color=T.INK if ln["planet"] else T.MUTED))
+        return blk
+
+    def _scene_card(self, it):
+        tone = "good" if it["good"] else "mixed"
+        card = Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(12)))
+        card.add_widget(Well(planet=it["planet"], size=44))
+        c = Col(spacing=dp(3))
+        c.add_widget(Txt(f"{it['start']:%d %b} – {it['end']:%d %b}", size=14, bold=True))
+        c.add_widget(Txt(it["scenes"][0] if it["scenes"] else "", size=13))
+        c.add_widget(Txt(f"{it['planet']} in your {appcore._o(it['house'])} · {it['area']}", size=11,
+                         color=T.TONE[tone]))
+        card.add_widget(c)
+        return card
+
+    # ---------------------------------------------------------------- today
+    def show_today(self):
+        pr = self.person
+        self.run_bg("Today in detail", lambda: appcore.day_view(pr), self._render_today, root=True)
+
+    def _render_today(self, d):
+        self._hero_day(d, ring=84)
+        self.add(Txt(f"Sunrise {d['sunrise'][11:16]} · Sunset {d['sunset'][11:16]}", size=13, color=T.MUTED))
+        for a in d["areas"]:
+            c = self.add(Card(spacing=dp(8)))
+            self._area_bar(c, a["label"], a["icon"], a["score"], a["tone"], a["band"])
+            for head, tech in a["helping"]:
+                self._reason(c, head, tech, True)
+            for head, tech in a["hindering"]:
+                self._reason(c, head, tech, False)
+        self.section("Hours", "clock")
+        self.add(chips([info_chip(self._hour(h), dot=T.TONE["good"]) for h in d["best_hours"]]
+                       + [info_chip(self._hour(h), dot=T.TONE["hard"]) for h in d["caution_hours"]]))
+
+    def _reason(self, parent, head, tech, good):
+        r = Row(spacing=dp(8))
+        r.add_widget(Icon("up" if good else "down", size=16, color=T.TONE["good" if good else "hard"], box=dp(22)))
+        c = Col(spacing=0)
+        c.add_widget(Txt(head, size=13))
+        if tech:
+            c.add_widget(Txt(tech, size=11, color=T.FAINT))
+        r.add_widget(c)
+        parent.add_widget(r)
+
+    # ---------------------------------------------------------------- charts and reports
+    def show_charts(self, code="D1", style="north"):
+        self.header("Birth charts", root=True)
+        data = appcore.chart_view(self.person, code)
+        seg = Segmented(["North", "South"], height=48)
+        seg.choose(style.title())
+        seg.on_change = lambda: self._swap_chart(code, (seg.value or style.title()).lower())
+        self.add(seg)
+        sv = ScrollView(do_scroll_y=False, size_hint_y=None, height=dp(56), bar_width=0)
+        row = BoxLayout(size_hint_x=None, spacing=dp(8), padding=(dp(4), dp(8)))
+        row.bind(minimum_width=row.setter("width"))
+        for k, _ in appcore.vargas_list():
+            row.add_widget(Chip(k, lambda k=k: self._swap_chart(k, style), selected=(k == code)))
+        sv.add_widget(row)
+        self.add(sv)
+        self.add(Txt(f"{code}: {data['title']}", size=14, bold=True, color=T.ACCENT))
+        self.chart = self.add(ChartView(data, style))
+        self.add(chips([info_chip(f"{T.SHORT[p]} {p}", dot=T.PLANET[p][1]) for p in T.SHORT]))
+        self.add(Txt("Asc marks your rising sign. (R) means the planet was moving backwards at birth. "
+                     "North style: houses stay fixed and sign numbers move. South style: signs stay fixed.",
+                     size=12, color=T.FAINT))
+
+    def _swap_chart(self, code, style):
+        self.stack[-1] = lambda: self.show_charts(code, style)
+        self.show_charts(code, style)
+
+    def show_planets(self):
+        self.header("Planet positions", root=True)
+        ns = appcore.planets_view(self.person)
+        lg = self.add(Card(orientation="horizontal", spacing=dp(12)))
+        lg.add_widget(Well(icon="sunny", size=48))
+        c = Col(spacing=dp(2))
+        c.add_widget(Txt(f"Rising sign {ns['lagna']['sign']} {ns['lagna']['deg']}", size=16, bold=True))
+        c.add_widget(Txt(f"Moon sign {ns['moon_sign']} · Birth star {ns['birth_nakshatra']}", size=13,
+                         color=T.MUTED))
+        lg.add_widget(centered(c))
+        for p in ns["planets"]:
+            card = self.add(Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(12))))
+            card.add_widget(Well(planet=p["planet"], size=46))
+            cc = Col(spacing=dp(2))
+            tag = f"  ·  {p['dignity']}" if p.get("dignity") else ""
+            cc.add_widget(Txt(f"{p['planet']} in {p['sign']}{tag}" + ("  (R)" if p.get("retro") else ""), size=15,
+                              bold=True))
+            cc.add_widget(Txt(f"{p['deg']} · {p['nakshatra']} pada {p['pada']} · house {p['house']}", size=12,
+                              color=T.MUTED))
+            if p.get("owns"):
+                cc.add_widget(Txt("Rules house " + ", ".join(str(h) for h in p["owns"]), size=12, color=T.FAINT))
+            card.add_widget(cc)
+
+    def show_dasha(self):
+        pr = self.person
+        self.run_bg("Dasha periods", lambda: appcore.dasha_view(pr), self._render_dasha, root=True)
+
+    def _render_dasha(self, dv):
+        self.add(Txt("Life runs through planet periods. The major period sets the theme and the sub-period "
+                     "colours it.", size=13, color=T.MUTED))
+        card = self.add(Card(spacing=dp(12)))
+        for r in dv["running"]:
+            self._dasha_row(card, r)
+        self.section("Sub-periods in this major period", "progress")
+        for r in dv["subs"] + [None] + dv["mahas"]:
+            if r is None:
+                self.section("All major periods", "timeline")
+                continue
+            c = self.add(Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(10)),
+                              mode="inset" if r["current"] else "raised"))
+            c.add_widget(Well(planet=r["lord"], size=38, mode="flat"))
+            cc = Col(spacing=dp(2))
+            cc.add_widget(Txt(r["lord"] + ("  · now" if r["current"] else ""), size=14, bold=True,
+                              color=T.ACCENT if r["current"] else T.INK))
+            cc.add_widget(Txt(f"{r['start']:%d %b %Y} – {r['end']:%d %b %Y}", size=12, color=T.MUTED))
+            c.add_widget(centered(cc))
+
+    def show_panchang(self):
+        pr = self.person
+        self.run_bg("Panchang today", lambda: appcore.panchang_view(pr), self._render_panchang, root=True)
+
+    def _render_panchang(self, pc):
+        self.add(Txt(f"{date.fromisoformat(pc['date']):%A, %d %B %Y} · {pc['place']}", size=13, color=T.MUTED))
+        grid = GridLayout(cols=2, spacing=dp(12), size_hint_y=None, row_default_height=dp(96),
+                          row_force_default=True)
+        grid.bind(minimum_height=grid.setter("height"))
+        items = [("Tithi", f"{pc['tithi']['paksha']} {pc['tithi']['name']}", f"until {pc['tithi']['ends'][11:16]}",
+                  "moon"),
+                 ("Nakshatra", f"{pc['nakshatra']['name']} {pc['nakshatra']['pada']}",
+                  f"until {pc['nakshatra']['ends'][11:16]}", "sparkle"),
+                 ("Yoga", pc["yoga"]["name"], f"until {pc['yoga']['ends'][11:16]}", "orbit"),
+                 ("Karana", pc["karana"]["name"], f"until {pc['karana']['ends'][11:16]}", "compass"),
+                 ("Day", pc["vara"], f"lord {pc['day_lord']}", "calendar-today"),
+                 ("Sun", f"{pc['sunrise'][11:16]} – {pc['sunset'][11:16]}", "rise and set", "sunny")]
+        for name, val, sub, icon in items:
+            c = Cell(orientation="vertical", padding=(dp(14), dp(10)), spacing=dp(2))
+            c.add_widget(Row(Icon(icon, size=18, box=dp(22)), Txt(name, size=12, bold=True, color=T.MUTED),
+                             height=dp(24)))
+            c.add_widget(Txt(val, size=15, bold=True))
+            c.add_widget(Txt(sub, size=11, color=T.FAINT))
+            grid.add_widget(c)
+        self.add(grid)
+        self.section("Times to keep for routine work", "alert")
+        self.add(chips([info_chip(f"{n} {pc[k][0][11:16]}–{pc[k][1][11:16]}", dot=T.TONE["hard"])
+                        for n, k in (("Rahu kaal", "rahu_kaal"), ("Yamaganda", "yamaganda"),
+                                     ("Gulika", "gulika_kaal"))]))
+        self.section("Planetary hours (hora)", "clock")
+        self.add(chips([info_chip(f"{h['start'][11:16]} {h['lord']}", dot=T.PLANET.get(h["lord"], ("", T.ACCENT))[1])
+                        for h in pc["horas"][:24]]))
+
+    def show_numerology(self):
+        pr = self.person
+        self.run_bg("Numerology", lambda: appcore.numerology_view(pr), self._render_numerology, root=True)
+
+    def _render_numerology(self, nv):
+        row = Row(height=dp(118), spacing=dp(12))
+        nums = [("Mulank", nv["mulank"], "day number"), ("Bhagyank", nv["bhagyank"], "full date")]
+        if nv.get("name"):
+            nums.append(("Name", nv["name"]["full"], "name number"))
+        for label, n, sub in nums:
+            c = Cell(orientation="vertical", padding=(dp(8), dp(10)))
+            c.add_widget(Label(text=str(n), bold=True, font_size=sp(34), color=T.ACCENT))
+            c.add_widget(Label(text=label, bold=True, font_size=sp(13), color=T.INK, size_hint_y=None,
+                               height=dp(18)))
+            c.add_widget(Label(text=sub, font_size=sp(11), color=T.FAINT, size_hint_y=None, height=dp(16)))
+            row.add_widget(c)
+        self.add(row)
+        self.section("Lo Shu grid", "grid")
+        grid = GridLayout(cols=3, spacing=dp(10), size_hint_y=None, height=dp(3 * 64 + 20))
+        counts = {int(k): v for k, v in nv["counts"].items()}
+        for n in (4, 9, 2, 3, 5, 7, 8, 1, 6):
+            k = counts.get(n, 0)
+            c = Cell(mode="raised" if k else "inset")
+            c.add_widget(Label(text=str(n) * k if k else "–", bold=True, font_size=sp(20),
+                               color=T.ACCENT if k else T.FAINT))
+            grid.add_widget(c)
+        self.add(grid)
+        tags = [info_chip(f"Missing {n}", T.TONE["hard"]) for n in nv["missing"]] + \
+               [info_chip(f"Repeated {n}", T.TONE["good"]) for n in nv["repeated"]] + \
+               [info_chip(f"Milestone age {a}", T.ACCENT) for a in nv["lucky_ages"]]
+        if tags:
+            self.add(chips(tags))
+        self.section("Reading", "report")
+        for ln in nv["lines"]:
+            if ln.startswith(("  ", "Lo Shu")):
+                continue
+            self.add(Card(padding=(dp(14), dp(12)))).add_widget(Txt(ln, size=14))
+
+    def show_about(self):
+        self.header("About Astro", root=True)
+        c = self.add(Card(spacing=dp(8)))
+        c.add_widget(Txt(f"Astro {APP_VERSION}", size=20, bold=True))
+        for t in ("Every answer comes from written rules: classical texts (BPHS, Phaladeepika, Prasna Marga) and "
+                  "teaching notes kept in the app's rules files, each with its source.",
+                  "No AI is used and nothing goes on the internet. Birth details stay in memory only while the "
+                  "app is open.",
+                  "Planet positions: Swiss Ephemeris (AGPL). Place names: GeoNames (CC BY 4.0). Icons: Material "
+                  "Design Icons (Apache 2.0).",
+                  "Readings are likelihoods from chart rules, not certainties."):
+            c.add_widget(Txt(t, size=14, color=T.MUTED))
 
 
 if __name__ == "__main__":

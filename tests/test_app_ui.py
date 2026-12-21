@@ -1,6 +1,7 @@
-"""Drives every screen of the Android app the way a phone user would, by pressing its buttons.
+"""Drives every screen of the Android app the way a phone user would, by tapping its controls.
 
 Needs Kivy and a display (CI runs it under xvfb-run). Engine work runs inline (app.sync).
+Made-up birth details only.
 """
 import os
 import sys
@@ -15,11 +16,12 @@ if not os.environ.get("DISPLAY"):
 
 os.environ.setdefault("KIVY_NO_ARGS", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from kivy.uix.button import Button  # noqa: E402
+from kivy.uix.behaviors import ButtonBehavior  # noqa: E402
 from kivy.uix.label import Label  # noqa: E402
 
 import appcore  # noqa: E402
 import main  # noqa: E402
+from ui.chart import ChartView  # noqa: E402
 
 
 def walk(w):
@@ -28,26 +30,32 @@ def walk(w):
         yield from walk(c)
 
 
-def texts(app):
-    return [w.text for w in walk(app.page.col) if isinstance(w, Label) and not isinstance(w, Button)]
+def tappables(root):
+    return [w for w in walk(root) if isinstance(w, ButtonBehavior) and hasattr(w, "text")]
 
 
-def title(app):
-    return texts(app)[-1]  # children are listed newest first, so the page title comes last
+def label_of(w):
+    return getattr(w, "plain", None) or w.text
 
 
-def buttons(app):
-    return [w for w in walk(app.page.col) if isinstance(w, Button) and w.__class__ is Button]
-
-
-def press(app, label):
-    hits = [b for b in buttons(app) if b.text == label or b.text.startswith(label)]
-    assert hits, f"no button {label!r}; have {[b.text for b in buttons(app)]}"
+def press(app, label, root=None):
+    ws = tappables(root or app.col)
+    hits = [w for w in ws if label_of(w) == label] or [w for w in ws if label_of(w).startswith(label)]
+    assert hits, f"no control {label!r}; have {[label_of(w) for w in ws]}"
+    hits[0].dispatch("on_press")
     hits[0].dispatch("on_release")
 
 
+def title(app):
+    return app.bar_title.text
+
+
 def page_text(app):
-    return "\n".join(texts(app))
+    return "\n".join(w.text for w in walk(app.col) if isinstance(w, Label) and not isinstance(w, ButtonBehavior))
+
+
+def find(app, cls):
+    return [w for w in walk(app.col) if isinstance(w, cls)]
 
 
 @pytest.fixture(scope="module")
@@ -60,19 +68,21 @@ def app():
 
 def fill_birth(app, dd="14", mm="03", yy="1992", hh="4", mi="20", ampm=None, town="aurangabad"):
     app.f_date.dd.text, app.f_date.mm.text, app.f_date.yy.text = dd, mm, yy
-    app.f_time.hh.text, app.f_time.mi.text = hh, mi
-    app.f_time.am.state = "down" if ampm == "AM" else "normal"
-    app.f_time.pm.state = "down" if ampm == "PM" else "normal"
+    app.f_time.hh.field.text, app.f_time.mi.field.text = hh, mi
+    seg = app.f_time.seg
+    if ampm and seg.value != ampm:
+        seg.choose(ampm)
+    if not ampm and seg.value:
+        seg.choose(seg.value)  # tapping the chosen side again clears it
     app.f_place.text = town
 
 
 def test_birth_screen_inputs(app):
-    assert "Birth details" in title(app)
+    assert title(app) == "Astro"
     fill_birth(app)
     assert app.f_date.echo.text == "Saturday, 14 March 1992"
     press(app, "Continue")
     assert "AM or PM" in app.birth_err.text  # 4:20 is never guessed
-    assert "Birth details" in title(app)
     fill_birth(app, dd="31", mm="02")
     press(app, "Continue")
     assert "Feb 1992 has no day 31" in app.birth_err.text
@@ -82,20 +92,30 @@ def test_birth_screen_inputs(app):
     fill_birth(app, hh="16", ampm="AM")
     press(app, "Continue")
     assert "can't be AM" in app.birth_err.text
-    fill_birth(app, town="")
-    app.f_time.pm.state = "down"
+    fill_birth(app, town="", ampm="PM")
     press(app, "Continue")
     assert "town of birth" in app.birth_err.text
-    # number boxes keep digits only and at most their length
     app.f_date.dd.text = "123"
-    assert app.f_date.dd.text == "12"
+    assert app.f_date.dd.text == "12"  # number boxes keep at most their length
+
+
+def test_time_steppers(app):
+    fill_birth(app, hh="12", mi="59", ampm="PM")
+    app.f_time.hh.step(1)
+    assert app.f_time.hh.field.text == "01"  # 12 wraps to 1
+    app.f_time.mi.step(1)
+    assert app.f_time.mi.field.text == "00"
+    app.f_time.mi.step(-1)
+    assert app.f_time.mi.field.text == "59"
+    app.f_time.seg.choose("PM")  # tapping the chosen side again clears it
+    assert app.f_time.seg.value == ""
 
 
 def test_continue_with_typed_town(app):
     fill_birth(app)
     press(app, "Continue")
     assert "AM or PM" in app.birth_err.text
-    app.f_time.pm.state = "down"
+    app.f_time.seg.choose("PM")
     assert app.birth_err.text == ""  # the old message goes once it is fixed
     assert app.f_time.echo.text == "Time of birth: 4:20 PM (16:20)"
     press(app, "Continue")  # town typed but never searched: looked up on Continue
@@ -104,96 +124,128 @@ def test_continue_with_typed_town(app):
         press(app, "Aurangabad, Maharashtra")
     p = app.person
     assert p.born == date(1992, 3, 14) and p.time_hm == "16:20" and p.place.tz == "Asia/Kolkata"
-    assert "What would you like to know?" in title(app)
-    assert "4:20 PM" in page_text(app)
+    assert title(app) == "Today"
+    t = page_text(app)
+    assert " day" in t and "Life areas today" in t and "went wrong" not in t
+    assert app.bar_btn.icon == "menu"
+
+
+def test_side_menu_reaches_every_screen(app):
+    labels = [label for _, items in app.menu_items() for label, _, fn in items if fn is not None]
+    for label in labels:
+        app.open_drawer()
+        assert app.drawer_open
+        press(app, label, root=app.menu)
+        assert not app.drawer_open
+        t = page_text(app)
+        assert "went wrong" not in t, (label, t[:500])
+        assert app.bar_btn.icon == "menu", label  # side-menu pages show the menu button
+        if label != "Home":
+            assert app._on_key(None, 27) is True and title(app) == "Today"  # back goes home
+    assert app._on_key(None, 27) is False  # back on home leaves the app
 
 
 def test_every_guided_question(app):
+    from jyotish import questions
     n = 0
-    press(app, "Ask a question")
+    app.open_root(app.show_topics)
     for ck, ct in appcore.categories():
         press(app, ct)
-        assert title(app) == ct
+        assert title(app) == ct and app.bar_btn.icon == "back"
         for sk, st in appcore.subtopics(ck):
             press(app, st)
             assert title(app) == st
             for q in appcore.question_list(ck, sk):
                 press(app, q["q"])
                 if q.get("ask") == "event":
-                    assert title(app) == q["q"]
+                    assert title(app) == "One more detail"
                     press(app, "Answer")  # no date: scans the next 18 months
                     assert title(app) == "Answer", page_text(app)
-                    assert "Question:" in page_text(app)
-                    assert app.back() and title(app) == q["q"]
-                    boxes = [w for w in walk(app.page.col) if isinstance(w, main.DateBoxes)][0]
+                    assert "Likely window" in page_text(app)
+                    assert app.back() and title(app) == "One more detail"
+                    boxes = find(app, main.DateBoxes)[0]
                     boxes.dd.text, boxes.mm.text, boxes.yy.text = "15", "03", "2027"
                     press(app, "Answer")
                     assert "15 Mar 2027" in page_text(app), page_text(app)
                     assert app.back()
-                    # the date typed earlier is kept when the page comes back
-                    boxes = [w for w in walk(app.page.col) if isinstance(w, main.DateBoxes)][0]
-                    assert boxes.yy.text == "2027"
+                    boxes = find(app, main.DateBoxes)[0]
+                    assert boxes.yy.text == "2027"  # the date typed earlier is kept
                     boxes.dd.text = "32"
                     press(app, "Answer")
                     assert "no day 32" in page_text(app)
                 else:
                     assert title(app) == "Answer"
-                    assert "Question:" in page_text(app) and "went wrong" not in page_text(app)
+                    t = page_text(app)
+                    assert q["q"] in t and "Why the engine says this" in t and "went wrong" not in t
                 assert app.back()
                 assert title(app) == st
                 n += 1
             assert app.back() and title(app) == ct
-        assert app.back() and title(app) == "Pick a topic"
-    assert n == len(questions_all())
-    assert app.back() and "What would you like to know?" in title(app)
+        assert app.back() and title(app) == "Ask a question"
+    assert n == len(questions.leaves())
+    assert app.recent  # answers are listed under Recent answers
 
 
-def questions_all():
-    from jyotish import questions
-    return questions.leaves()
-
-
-def test_free_text_question(app):
-    press(app, "Type your own question")
+def test_free_text_and_recent(app):
+    app.open_root(app.show_free_text)
     app.f_q.text = "I applied for a job, will I get it?"
     press(app, "Find the question")
     assert title(app) == "Which one do you mean?"
     leaves, _ = appcore.match_text(app.f_q.text)
     press(app, leaves[0]["q"])
-    if title(app) != "Answer":  # questions that take a date show the date page first
+    if title(app) != "Answer":
         press(app, "Answer")
-    assert "Question: I applied for a job, will I get it?" in page_text(app)
-    press(app, "Home")
-    press(app, "Type your own question")
+    assert "I applied for a job, will I get it?" in page_text(app)
+    press(app, "Copy answer")
+    app.open_root(app.show_free_text)
     app.f_q.text = ""
     press(app, "Find the question")
     assert "Please type a question" in page_text(app)
-    press(app, "Home")
+    app.open_root(app.show_recent)
+    press(app, "I applied for a job")
+    assert title(app) == "Answer" and "Likely window" in page_text(app)
 
 
-@pytest.mark.parametrize("label,expect", [("Today", "day overall"), ("Next 3 months", "Dasha"),
-                                          ("Numerology", "Mulank")])
-def test_forecast_pages(app, label, expect):
-    press(app, label)
-    assert expect in page_text(app) and "went wrong" not in page_text(app)
-    press(app, "Copy text")
-    press(app, "Home")
+def test_year_cards(app):
+    app.open_root(lambda: app.show_year(2027))
+    t = page_text(app)
+    assert "card 1 of" in t and "What you can expect" in t and "Your life in this stretch" in t
+    for area in ("Career", "Money from job", "Money from business", "Health", "Family", "Relationships",
+                 "Property"):
+        assert area in t
+    big = t.count("days · card")
+    press(app, "Every change")
+    t2 = page_text(app)
+    assert t2.count("days · card") > big
+    press(app, "Big moves")
+    assert page_text(app).count("days · card") == big
+    app.open_root(app.show_months)
+    assert "card 1 of" in page_text(app)
 
 
-def test_year_pages(app):
-    years = [b.text for b in buttons(app) if "likely situations" in b.text]
-    assert len(years) == 2
-    for y in years:
-        press(app, y)
-        assert "window by window" in page_text(app) and "went wrong" not in page_text(app)
-        press(app, "Home")
+def test_charts_every_varga_both_styles(app):
+    app.open_root(app.show_charts)
+    for code, _ in appcore.vargas_list():
+        for style in ("North", "South"):
+            press(app, code)
+            seg = find(app, main.Segmented)[0]
+            if seg.value != style:
+                seg.knobs[style].dispatch("on_release")
+            cv = find(app, ChartView)[0]
+            cv.width = 360  # lay out as on a phone
+            cv.redraw()
+            assert cv.data["code"] == code and cv.style == style.lower()
+            labels = " ".join(w.text for w in walk(cv) if isinstance(w, Label))
+            assert labels.count("Asc") == 1  # rising sign marked once
+            for sh in ("Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke"):
+                assert sh in labels, (code, style, sh)
 
 
 def test_change_details_and_back_key(app):
-    press(app, "Change birth details")
-    assert app.f_date.dd.text == "14" and app.f_time.pm.state == "down" and app.f_time.hh.text == "4"
+    app.change_birth()
+    assert app.f_date.dd.text == "14" and app.f_time.seg.value == "PM" and app.f_time.hh.field.text == "4"
     assert app._on_key(None, 27) is False  # back on the first screen leaves the app
-    app.f_time.am.state = "down"  # 4:20 AM this time
+    app.f_time.seg.choose("AM")  # 4:20 AM this time
     press(app, "Continue")
     assert app.person.time_hm == "04:20"
-    assert app._on_key(None, 27) is True and "Birth details" in title(app)
+    assert app.cache == {}  # old timeline cards are not reused for new details
