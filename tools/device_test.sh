@@ -92,16 +92,18 @@ tapdp 346.3 429
 tapdp 205.5 546; adb shell input text "Udupi"; hide_kb
 shot B_birth_filled; log "B_birth_filled taken"
 tapdp 205.5 683 3
-for i in $(seq 1 40); do adb logcat -d | grep -q "Astro: 'Today' ready" && break; sleep 2; done
+for i in $(seq 1 40); do adb logcat -d | grep -q "'Today' ready" && break; sleep 2; done
 log "home ready after about $((i * 2)) s"
 sleep 4
 shot C_home; log "C_home taken"
 tapdp 34 32 1.5
 shot D_side_menu; log "D_side_menu taken"
+sleep 3; shot D2_side_menu_later
+echo "--- taps so far ---"; adb logcat -d | grep -E "\[Astro" | tail -n 15
 tapdp 165 491 3
 for i in $(seq 1 60); do adb logcat -d | grep -q "card by card' ready" && break; sleep 2; done
 log "year page ready after about $((i * 2)) s"
-for i in $(seq 1 30); do adb logcat -d | grep -q "Astro: all cards drawn" && break; sleep 2; done
+for i in $(seq 1 30); do adb logcat -d | grep -q "all cards drawn" && break; sleep 2; done
 log "all cards drawn after about $((i * 2)) more s"
 sleep 4
 shot E_year_cards_top; log "E_year_cards_top taken"
@@ -115,9 +117,9 @@ tapdp 34 32 4
 tapdp 165 792 8
 shot I_birth_chart; log "I_birth_chart taken"
 echo "--- app steps (Kivy log file) ---"
-adb shell run-as "$PKG" sh -c 'cat files/app/.kivy/logs/*.txt' 2>&1 | grep -E "Astro:|Error|Traceback" | tail -n 60
+adb shell run-as "$PKG" sh -c 'cat files/app/.kivy/logs/*.txt' 2>&1 | grep -E "\[Astro|Error|Traceback" | tail -n 60
 echo "--- app steps (logcat) ---"
-adb logcat -d | grep "Astro:" | tail -n 30
+adb logcat -d | grep -E "\[Astro" | tail -n 40
 echo "--- python errors during the tour ---"
 adb logcat -d -s python:I | grep -iE "traceback|error" | grep -v "copying logo" | tail -n 20 || true
 adb shell pidof "$PKG" >/dev/null && echo "app still running after the tour" || echo "WARN: app not running after the tour"
