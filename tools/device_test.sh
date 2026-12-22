@@ -119,7 +119,7 @@ shot I_birth_chart; log "I_birth_chart taken"
 log "double tap: open the menu, then two quick taps on Ask a question"
 tapdp 34 32 3
 X=$(awk -v d="$D" 'BEGIN{printf "%d", 165*d/160}'); Y=$(awk -v d="$D" 'BEGIN{printf "%d", 254*d/160}')
-adb shell "input tap $X $Y; input tap $X $Y; input tap $X $Y"
+adb shell "input tap $X $Y; input tap $X $Y"   # about half a second apart, as a hurried second tap
 sleep 5
 shot J_after_double_tap; log "J_after_double_tap taken"
 echo "--- double tap result (one page should open, repeats ignored) ---"

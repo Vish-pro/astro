@@ -316,7 +316,7 @@ class AstroApp(App):
     def taps_blocked(self) -> bool:
         return self.busy or time.monotonic() < getattr(self, "lock_until", 0.0)
 
-    def hold_taps(self, seconds: float = 0.45):
+    def hold_taps(self, seconds: float = 0.8):
         """Ignore taps for a moment after a page change (double taps)."""
         self.lock_until = time.monotonic() + seconds
 
