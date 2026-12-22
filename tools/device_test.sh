@@ -65,4 +65,44 @@ sleep 2
 shot 04_typed_day
 pylog 20
 adb shell pidof "$PKG" >/dev/null || { echo "FAIL: app closed during the test"; exit 1; }
+echo "keyboard test passed"
+
+# ---- A tour as a person would use it, for screenshots (made-up details) ----
+# Positions are in dp from the top-left of the app, as laid out on a 411 dp wide phone.
+D=$(adb shell wm density | tail -1 | sed -E 's/.*: ([0-9]+).*/\1/')
+TOP=$((24 * D / 160))   # status bar
+tapdp() { adb shell input tap "$(awk -v v="$1" -v d="$D" 'BEGIN{printf "%d", v*d/160}')" \
+                         "$(awk -v v="$2" -v d="$D" -v t="$TOP" 'BEGIN{printf "%d", t+v*d/160}')"; sleep "${3:-1.5}"; }
+hide_kb() { tapdp 205 120 1.5; }   # tap the heading card: the box loses focus, the keyboard goes
+adb shell am force-stop "$PKG"; adb logcat -c
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+for i in $(seq 1 60); do adb logcat -d -s python:I | grep -q "Start application main loop" && break; sleep 2; done
+sleep 5
+tapdp 205.5 239; adb shell input text "Test"; sleep 1; shot A_birth_keyboard_open; hide_kb
+tapdp 80.7 330; adb shell input text "14"; hide_kb
+tapdp 180 330; adb shell input text "03"; hide_kb
+tapdp 304.8 330; adb shell input text "1992"; hide_kb
+tapdp 75.3 429; adb shell input text "4"; hide_kb
+tapdp 189.9 429; adb shell input text "20"; hide_kb
+tapdp 346.3 429
+tapdp 205.5 546; adb shell input text "Udupi"; hide_kb
+shot B_birth_filled
+tapdp 205.5 683 10
+shot C_home
+tapdp 34 32 3
+shot D_side_menu
+tapdp 165 491 20
+shot E_year_cards_top
+adb shell input swipe 540 1900 540 700 600; sleep 3
+shot F_year_cards_scrolled
+adb shell input swipe 540 1900 540 700 600; sleep 3
+shot G_year_cards_more
+adb shell input keyevent 4; sleep 4
+shot H_back_goes_home
+tapdp 34 32 3
+tapdp 165 792 6
+shot I_birth_chart
+echo "--- python errors during the tour ---"
+adb logcat -d -s python:I | grep -iE "traceback|error" | grep -v "copying logo" | tail -n 20 || true
+adb shell pidof "$PKG" >/dev/null && echo "app still running after the tour" || echo "WARN: app not running after the tour"
 echo "device test passed"

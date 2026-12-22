@@ -108,10 +108,18 @@ jobs:
         with:
           name: device-shots
           path: device-shots
+      - name: Keep screenshots on a private draft release
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: device-check
+          name: Device check screenshots
+          draft: true
+          files: device-shots/*.png
 
   release:
     needs: [apk, device]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[no release]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
