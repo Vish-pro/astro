@@ -544,4 +544,10 @@ def transit_cards(person: Person, start: date, end: date, big_only: bool = False
             "good": (entry or {}).get("good"), "src": (entry or {}).get("src", ""),
             "grid": grid, "areas": _area_reading(pls, moved), "together": together,
             "inside": events, "dasha": r["dasha"]})
+    if len(cards) > 1 and cards[0]["moved"] is None and cards[0]["days"] < 1:
+        # A planet changes sign within a day of the start: no need for a near-empty first card.
+        cards[1]["start"] = cards[0]["start"]
+        cards[1]["days"] = round(cards[1]["days"] + cards[0]["days"], 1)
+        cards[1]["inside"] = cards[0]["inside"] + cards[1]["inside"]
+        cards.pop(0)
     return cards

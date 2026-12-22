@@ -87,11 +87,15 @@ tapdp 189.9 429; adb shell input text "20"; hide_kb
 tapdp 346.3 429
 tapdp 205.5 546; adb shell input text "Udupi"; hide_kb
 shot B_birth_filled
-tapdp 205.5 683 10
+tapdp 205.5 683 3
+for i in $(seq 1 40); do adb logcat -d -s python:I | grep -q "Astro: 'Today' ready" && break; sleep 2; done
+sleep 4
 shot C_home
-tapdp 34 32 3
+tapdp 34 32 4
 shot D_side_menu
-tapdp 165 491 20
+tapdp 165 491 3
+for i in $(seq 1 60); do adb logcat -d -s python:I | grep -q "card by card' ready" && break; sleep 2; done
+sleep 4
 shot E_year_cards_top
 adb shell input swipe 540 1900 540 700 600; sleep 3
 shot F_year_cards_scrolled
@@ -99,9 +103,11 @@ adb shell input swipe 540 1900 540 700 600; sleep 3
 shot G_year_cards_more
 adb shell input keyevent 4; sleep 4
 shot H_back_goes_home
-tapdp 34 32 3
-tapdp 165 792 6
+tapdp 34 32 4
+tapdp 165 792 8
 shot I_birth_chart
+echo "--- app steps ---"
+adb logcat -d -s python:I | grep "Astro:" | sed -E 's/.*python  : //' | tail -n 30
 echo "--- python errors during the tour ---"
 adb logcat -d -s python:I | grep -iE "traceback|error" | grep -v "copying logo" | tail -n 20 || true
 adb shell pidof "$PKG" >/dev/null && echo "app still running after the tour" || echo "WARN: app not running after the tour"

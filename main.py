@@ -16,6 +16,7 @@ from kivy.clock import Clock
 from kivy.core.clipboard import Clipboard
 from kivy.core.window import Window
 from kivy.graphics import Color, Rectangle
+from kivy.logger import Logger
 from kivy.metrics import dp, sp
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.boxlayout import BoxLayout
@@ -59,7 +60,10 @@ def info_chip(text, dot=None):
 
 
 def centered(w):
+    """Centre a widget vertically in a row; a fixed-width widget keeps its width."""
     box = BoxLayout(orientation="vertical")
+    if w.size_hint_x is None:
+        box.size_hint_x, box.width = None, w.width
     box.add_widget(Widget())
     box.add_widget(w)
     box.add_widget(Widget())
@@ -212,7 +216,7 @@ class AstroApp(App):
 
     def header(self, title, root=False, sub=None):
         self.col.clear_widgets()
-        self.scroll.scroll_y = 1
+        self.to_top()
         self.bar_title.text = title
         self.is_root = root
         can_back = len(self.stack) > 1 and not root
@@ -222,7 +226,19 @@ class AstroApp(App):
         if sub:
             self.add(Txt(sub, size=14, color=T.MUTED))
 
+    def to_top(self, *_):
+        """Show a new page from its top. Kivy can keep an old scroll offset once the content
+        changes height, so set it now and again after the page has been laid out."""
+        sc = self.scroll
+        sc.scroll_y = 1
+        if sc.effect_y is not None:
+            sc.effect_y.value = sc.effect_y.min
+        if not _:
+            Clock.schedule_once(self.to_top, 0)
+            Clock.schedule_once(self.to_top, 0.15)
+
     def bar_press(self):
+        Logger.info(f"Astro: bar button ({self.bar_btn.icon}) on {self.bar_title.text!r}")
         if self.bar_btn.icon == "back":
             self.back()
         elif self.person:
@@ -241,6 +257,7 @@ class AstroApp(App):
     def go(self, render):
         self.stack.append(render)
         render()
+        Logger.info(f"Astro: page {self.bar_title.text!r}, depth {len(self.stack)}")
 
     def back(self) -> bool:
         if self.busy or len(self.stack) <= 1:
@@ -271,8 +288,26 @@ class AstroApp(App):
         if self.busy:
             return True  # ignore while working, instead of closing the app
         if self.person and len(self.stack) == 2:
-            return False  # on home: leave the app
+            # On home: a second press within two seconds leaves the app, so one stray press doesn't.
+            now = Clock.get_time()
+            if now - getattr(self, "_last_back", -10) < 2:
+                return False
+            self._last_back = now
+            self.toast("Press back again to close Astro")
+            return True
         return self.back()
+
+    def toast(self, text, seconds=2):
+        lab = Label(text=text, font_size=sp(14), color=T.WHITE, size_hint=(None, None), bold=True)
+        lab.texture_update()
+        lab.size = (lab.texture_size[0] + dp(32), lab.texture_size[1] + dp(18))
+        lab.pos = ((Window.width - lab.width) / 2, dp(48))
+        with lab.canvas.before:
+            Color(*T.INK[:3], 0.9)
+            from kivy.graphics import RoundedRectangle
+            RoundedRectangle(pos=lab.pos, size=lab.size, radius=[lab.height / 2])
+        self.root_widget.add_widget(lab)
+        Clock.schedule_once(lambda *_: self.root_widget.remove_widget(lab), seconds)
 
     def bg(self, work, done):
         """Run work() off the main thread and pass its result to done() on the main thread."""
@@ -311,8 +346,10 @@ class AstroApp(App):
                 self.stack.pop()
                 self.stack[-1]()
                 self.col.add_widget(self.err_card(err), index=len(self.col.children))
-                self.scroll.scroll_y = 1
+                self.to_top()
                 return
+
+            Logger.info(f"Astro: {title!r} ready")
 
             def page():
                 self.header(title, root=root)
@@ -391,6 +428,7 @@ class AstroApp(App):
                 m.add_widget(Tile(label, act, icon=icon, badge=badge, chevron=False, height=dp(56)))
 
     def open_drawer(self):
+        Logger.info("Astro: open side menu")
         if not self.person:
             return
         self._fill_menu()
@@ -583,7 +621,7 @@ class AstroApp(App):
 
     def _area_bar(self, parent, label, icon, score, tone, band):
         r = Row(height=dp(40), spacing=dp(10))
-        r.add_widget(Well(icon=icon, size=36, color=T.TONE[tone], mode="inset"))
+        r.add_widget(centered(Well(icon=icon, size=36, color=T.TONE[tone], mode="inset")))
         c = Col(spacing=dp(4))
         top = Row(height=dp(18))
         lab = Label(text=label, bold=True, font_size=sp(14), color=T.INK, halign="left", valign="middle")
@@ -598,7 +636,7 @@ class AstroApp(App):
 
     def _dasha_row(self, parent, r):
         row = Row(height=dp(56), spacing=dp(12))
-        row.add_widget(Well(planet=r["lord"], size=44))
+        row.add_widget(centered(Well(planet=r["lord"], size=44)))
         c = Col(spacing=dp(4))
         c.add_widget(Txt(f"{r['lord']} {r['level'].lower()}", size=15, bold=True))
         c.add_widget(Txt(f"{r['start']:%b %Y} – {r['end']:%d %b %Y}", size=12, color=T.MUTED))
@@ -685,7 +723,7 @@ class AstroApp(App):
         vc.add_widget(Txt(a["say"] + ".", size=15))
         v.add_widget(vc)
         w = self.add(Card(orientation="horizontal", spacing=dp(14)))
-        w.add_widget(Well(icon="calendar-range", size=46, mode="inset"))
+        w.add_widget(centered(Well(icon="calendar-range", size=46, mode="inset")))
         wc = Col(spacing=dp(2))
         wc.add_widget(Txt("Likely window", size=13, color=T.MUTED, bold=True))
         wc.add_widget(Txt(a["window"][:1].upper() + a["window"][1:], size=18, bold=True, color=T.ACCENT))
@@ -805,9 +843,9 @@ class AstroApp(App):
         card = Card(spacing=dp(12), padding=(dp(16), dp(16)))
         top = Row(height=None, spacing=dp(12))
         if c["moved"]:
-            top.add_widget(Well(planet=c["moved"], size=58, glyph_size=32))
+            top.add_widget(centered(Well(planet=c["moved"], size=58, glyph_size=32)))
         else:
-            top.add_widget(Well(icon="calendar-today", size=58))
+            top.add_widget(centered(Well(icon="calendar-today", size=58)))
         tc = Col(spacing=dp(2))
         tc.add_widget(Txt(f"{c['start']:%d %b} – {c['end']:%d %b %Y}", size=17, bold=True))
         tc.add_widget(Txt(f"{c['days']:.0f} days · card {i + 1} of {n}", size=12, color=T.MUTED))
@@ -870,7 +908,7 @@ class AstroApp(App):
         c = Col(spacing=0)
         if g.get("base"):
             c.add_widget(Txt(g["sign"][:3], size=13, bold=True))
-            c.add_widget(Txt("Moon · base", size=10, color=T.ACCENT, bold=True))
+            c.add_widget(Txt("Base", size=10, color=T.ACCENT, bold=True))
         else:
             c.add_widget(Txt(f"{g['sign'][:3]} {g['house']}" + (" R" if g["retro"] else ""), size=13, bold=True))
             c.add_widget(Txt(g["planet"], size=10, color=T.TONE[g["tone"]], bold=True))
@@ -898,7 +936,7 @@ class AstroApp(App):
     def _scene_card(self, it):
         tone = "good" if it["good"] else "mixed"
         card = Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(12)))
-        card.add_widget(Well(planet=it["planet"], size=44))
+        card.add_widget(centered(Well(planet=it["planet"], size=44)))
         c = Col(spacing=dp(3))
         c.add_widget(Txt(f"{it['start']:%d %b} – {it['end']:%d %b}", size=14, bold=True))
         c.add_widget(Txt(it["scenes"][0] if it["scenes"] else "", size=13))
@@ -966,7 +1004,7 @@ class AstroApp(App):
         self.header("Planet positions", root=True)
         ns = appcore.planets_view(self.person)
         lg = self.add(Card(orientation="horizontal", spacing=dp(12)))
-        lg.add_widget(Well(icon="sunny", size=48))
+        lg.add_widget(centered(Well(icon="sunny", size=48)))
         c = Col(spacing=dp(2))
         c.add_widget(Txt(f"Rising sign {ns['lagna']['sign']} {ns['lagna']['deg']}", size=16, bold=True))
         c.add_widget(Txt(f"Moon sign {ns['moon_sign']} · Birth star {ns['birth_nakshatra']}", size=13,
@@ -974,7 +1012,7 @@ class AstroApp(App):
         lg.add_widget(centered(c))
         for p in ns["planets"]:
             card = self.add(Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(12))))
-            card.add_widget(Well(planet=p["planet"], size=46))
+            card.add_widget(centered(Well(planet=p["planet"], size=46)))
             cc = Col(spacing=dp(2))
             tag = f"  ·  {p['dignity']}" if p.get("dignity") else ""
             cc.add_widget(Txt(f"{p['planet']} in {p['sign']}{tag}" + ("  (R)" if p.get("retro") else ""), size=15,
@@ -1002,7 +1040,7 @@ class AstroApp(App):
                 continue
             c = self.add(Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(10)),
                               mode="inset" if r["current"] else "raised"))
-            c.add_widget(Well(planet=r["lord"], size=38, mode="flat"))
+            c.add_widget(centered(Well(planet=r["lord"], size=38, mode="flat")))
             cc = Col(spacing=dp(2))
             cc.add_widget(Txt(r["lord"] + ("  · now" if r["current"] else ""), size=14, bold=True,
                               color=T.ACCENT if r["current"] else T.INK))

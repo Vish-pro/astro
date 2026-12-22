@@ -142,7 +142,8 @@ def test_side_menu_reaches_every_screen(app):
         assert app.bar_btn.icon == "menu", label  # side-menu pages show the menu button
         if label != "Home":
             assert app._on_key(None, 27) is True and title(app) == "Today"  # back goes home
-    assert app._on_key(None, 27) is False  # back on home leaves the app
+    assert app._on_key(None, 27) is True  # first back on home only shows a hint
+    assert app._on_key(None, 27) is False  # a second press within two seconds leaves the app
 
 
 def test_every_guided_question(app):
