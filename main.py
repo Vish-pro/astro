@@ -7,6 +7,7 @@ panchang and numerology. No AI, no internet: every answer comes from the rules i
 from __future__ import annotations
 import re
 
+import os
 import threading
 import traceback
 from datetime import date, datetime
@@ -29,12 +30,14 @@ from kivy.uix.stacklayout import StackLayout
 from kivy.uix.widget import Widget
 
 import appcore
+import profiles
+from jyotish import places as _places
 from ui import theme as T
 from ui.chart import ChartView
-from ui.widgets import (Bar, Card, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
+from ui.widgets import (Bar, Card, CheckRow, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
                         Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.19"
+APP_VERSION = "0.20"
 TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
               "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
               "education": "report", "travel": "airplane", "legal": "shield", "family": "home",
@@ -207,6 +210,8 @@ class AstroApp(App):
         self.recent: list[dict] = []
         self.stack: list = []
         self.cache: dict = {}
+        self.store = profiles.Store(os.environ.get("ASTRO_DATA") or self.user_data_dir)
+        Clock.schedule_once(lambda *_: self._send_queued(), 3)
         self.root_widget = Root()
         main = BoxLayout(orientation="vertical")
         self.bar = BoxLayout(size_hint_y=None, height=dp(64), padding=(dp(12), dp(8)), spacing=dp(10))
@@ -218,7 +223,10 @@ class AstroApp(App):
         self.bar.add_widget(self.bar_btn)
         self.bar.add_widget(self.bar_title)
         main.add_widget(self.bar)
-        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(3), bar_color=T.rgba(T.ACCENT, 0.5))
+        # A finger that moves 8 dp starts a scroll even on top of a tappable card; the bar can be dragged.
+        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(6), bar_color=T.rgba(T.ACCENT, 0.55),
+                                 bar_inactive_color=T.rgba(T.ACCENT, 0.25), scroll_type=["content", "bars"],
+                                 scroll_distance=dp(8), scroll_timeout=200)
         self.col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(16),
                              padding=(dp(18), dp(10), dp(18), dp(36)))
         self.col.bind(minimum_height=self.col.setter("height"))
@@ -255,9 +263,11 @@ class AstroApp(App):
         """Show a new page from its top. Kivy can keep an old scroll offset once the content
         changes height, so set it now and again after the page has been laid out."""
         sc = self.scroll
-        sc.scroll_y = 1
         if sc.effect_y is not None:
-            sc.effect_y.value = sc.effect_y.min
+            # Kivy keeps the top of the page at effect_y.max (min is the bottom), so park it there.
+            sc.effect_y.velocity = 0
+            sc.effect_y.value = sc.effect_y.max
+        sc.scroll_y = 1
         if not _:
             Clock.schedule_once(self.to_top, 0)
             Clock.schedule_once(self.to_top, 0.15)
@@ -408,7 +418,7 @@ class AstroApp(App):
         self.panel.bind(pos=lambda *_: setattr(self._panel_rect, "pos", self.panel.pos),
                         size=lambda *_: setattr(self._panel_rect, "size", self.panel.size))
         self.panel.x = -self.panel.width - dp(20)
-        sv = ScrollView(do_scroll_x=False)
+        sv = ScrollView(do_scroll_x=False, scroll_distance=dp(8), scroll_timeout=200, bar_width=dp(4))
         self.menu = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(12),
                               padding=(dp(16), dp(22), dp(16), dp(24)))
         self.menu.bind(minimum_height=self.menu.setter("height"))
@@ -479,8 +489,17 @@ class AstroApp(App):
         self.header("Astro")
         hero = self.add(Card(fill=T.ACCENT))
         hero.add_widget(Txt("Your birth details", size=24, bold=True, color=T.WHITE))
-        hero.add_widget(Txt("Used only while the app is open. Nothing is saved or sent anywhere.", size=14,
-                            color=T.rgba(T.WHITE, 0.85)))
+        hero.add_widget(Txt("Kept on this phone so you can pick them next time. Nothing is sent anywhere "
+                            "unless you tick the box below." if profiles.SHEET_URL else
+                            "Kept on this phone so you can pick them next time. Nothing is sent anywhere.",
+                            size=14, color=T.rgba(T.WHITE, 0.85)))
+        if self.store.items:
+            self.section("Saved people", "account")
+            for p in self.store.items[:8]:
+                self.add(Tile(p.label(), lambda p=p: self._use_profile(p), icon="account", sub=p.detail(),
+                              chevron=False))
+            self.add(Pill("Forget everyone saved on this phone", self._forget_all, icon="delete", height=42, size=14))
+            self.section("Or type new details", "pencil")
         card = self.add(Card(spacing=dp(10)))
         self.f_name = Field("Name (optional, for numerology)")
         card.add_widget(self.f_name)
@@ -510,10 +529,49 @@ class AstroApp(App):
                                 text=lambda *_: (self._place_edited(), clear()))
         if self.picked_place:
             self._show_picked()
+        self.f_consent = None
+        if profiles.SHEET_URL:
+            self.f_consent = CheckRow("Save these birth details to Astro's records. This sends the name, date, "
+                                      "time and town of birth to a private Google Sheet kept by the app's maker, "
+                                      "so the chart can be looked at again later. Leave it unticked to keep "
+                                      "them only on this phone.")
+            card.add_widget(self.f_consent)
         card.add_widget(self.birth_err)
         card.add_widget(Pill("Continue", self.submit_birth, primary=True))
-        self.add(Txt(f"Astro {APP_VERSION}. Likelihoods from classical chart rules, not certainties. "
-                     "No AI and no internet are used.", size=12, color=T.FAINT))
+        self.add(Txt(f"Astro {APP_VERSION}. Likelihoods from classical chart rules, not certainties. No AI is used"
+                     + ("; the internet is used only to send details you tick the box for." if profiles.SHEET_URL
+                        else ", and nothing is sent over the internet."), size=12, color=T.FAINT))
+
+    def _use_profile(self, p):
+        hit = _places.PlaceHit(p.place, p.lat, p.lon, p.tz, p.country, p.admin1, 0)
+        self.f_name.text = p.name
+        self.f_date.set(date.fromisoformat(p.born))
+        self.f_time.set(p.time_hm)
+        self.f_time._echo()
+        self._pick(hit)
+        Logger.info(f"Astro: saved profile used ({p.born})")
+        self.scroll.scroll_to(self.birth_err, padding=dp(120), animate=False)
+
+    def _forget_all(self):
+        self.store.clear()
+        self.show_birth()
+
+    def _send_queued(self):
+        todo = [p for p in self.store.items if p.queued and not p.sent]
+        if not todo or not profiles.SHEET_URL:
+            return
+
+        def work():
+            return [(p, profiles.send(p, APP_VERSION)) for p in todo]
+
+        def done(results):
+            for p, (ok, msg) in results:
+                Logger.info(f"Astro: sheet send {'ok' if ok else 'failed'}: {msg}")
+                if ok:
+                    p.sent, p.queued = True, False
+            self.store.save()
+
+        self.bg(work, done)
 
     def _place_edited(self):
         if self.picked_place and self.f_place.text.strip() != self.picked_place.name:
@@ -587,6 +645,16 @@ class AstroApp(App):
             self._show_err("Could not build the chart:\n" + traceback.format_exc(limit=2))
             return
         self.event_dates, self.cache = {}, {}
+        try:
+            prof = self.store.add(profiles.from_person(self.f_name.text, self.person.born, self.person.time_hm,
+                                                       self.picked_place))
+            if self.f_consent is not None and self.f_consent.checked and not prof.sent:
+                prof.queued = True
+                self.store.save()
+                if not self.sync:
+                    self._send_queued()
+        except Exception:
+            Logger.warning("Astro: could not keep the profile:\n" + traceback.format_exc(limit=2))
         self.go(self.show_home)
 
     def change_birth(self):
@@ -626,6 +694,10 @@ class AstroApp(App):
         card = self.add(Card(spacing=dp(10)))
         for r in hv["dasha"]:
             self._dasha_row(card, r)
+        if hv.get("now"):
+            self.section("Running now", "orbit")
+            for it in hv["now"]:
+                self.add(self._scene_card(it))
         if hv["coming"]:
             self.section("Coming up", "calendar-star")
             for it in hv["coming"]:
@@ -983,9 +1055,9 @@ class AstroApp(App):
         card = Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(12)))
         card.add_widget(centered(Well(planet=it["planet"], size=44)))
         c = Col(spacing=dp(3))
-        c.add_widget(Txt(f"{it['start']:%d %b} – {it['end']:%d %b}", size=14, bold=True))
+        c.add_widget(Txt(appcore.span_text(it), size=14, bold=True))
         c.add_widget(Txt(it["scenes"][0] if it["scenes"] else "", size=13))
-        c.add_widget(Txt(f"{it['planet']} in your {appcore._o(it['house'])} · {it['area']}", size=11,
+        c.add_widget(Txt(f"{it['planet']} in the {appcore._o(it['house'])} from your Moon · {it['area']}", size=11,
                          color=T.TONE[tone]))
         card.add_widget(c)
         return card

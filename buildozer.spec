@@ -6,11 +6,11 @@ source.dir = .
 source.include_exts = py,yaml,gz,ttf
 source.exclude_dirs = tests,tools,samples,bin,.buildozer,.github,recipes,.astro-private,out
 source.exclude_patterns = cli.py,buildozer.spec
-version = 0.19.0
-requirements = python3,kivy==2.3.0,pyyaml,tzdata,pyswisseph
+version = 0.20.0
+requirements = python3,kivy==2.3.0,pyyaml,tzdata,pyswisseph,openssl,certifi
 orientation = portrait
 fullscreen = 0
-android.permissions =
+android.permissions = INTERNET
 android.api = 34
 android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a, x86_64

@@ -15,6 +15,7 @@ if not os.environ.get("DISPLAY"):
     pytest.skip("needs a display (run under xvfb-run)", allow_module_level=True)
 
 os.environ.setdefault("KIVY_NO_ARGS", "1")
+os.environ["ASTRO_DATA"] = __import__("tempfile").mkdtemp(prefix="astro-test-")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from kivy.uix.behaviors import ButtonBehavior  # noqa: E402
 from kivy.uix.label import Label  # noqa: E402

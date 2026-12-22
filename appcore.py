@@ -317,21 +317,76 @@ def dasha_view(person: Person, when: datetime | None = None) -> dict:
     return {"running": running, "subs": subs, "mahas": mahas}
 
 
+_TL_CACHE: dict = {}
+
+
+def _timeline(person: Person, year: int) -> dict:
+    """The transit timeline for one year, worked out once per chart and kept."""
+    key = (id(person.chart), year)
+    if key not in _TL_CACHE:
+        if len(_TL_CACHE) > 12:
+            _TL_CACHE.clear()
+        _TL_CACHE[key] = scenes.timeline(person.chart, year, person.chart.settings)
+    return _TL_CACHE[key]
+
+
+def _local(person: Person, t) -> date:
+    return t.astimezone(person.tz).date() if hasattr(t, "astimezone") else _d(str(t))
+
+
+def stretches(person: Person, first: int, last: int) -> list[dict]:
+    """Transit windows across several years, with their real start and end dates.
+
+    The yearly timeline cuts every window at 1 January; windows that carry on into the next
+    year are joined back together here, so a card can say 31 Oct 2026 – 2 Jun 2027.
+    """
+    rows = []
+    for y in range(first, last + 1):
+        tl = _timeline(person, y)
+        for i in tl["items"] + tl["all_year"]:
+            rows.append({"start": _local(person, i["start"]), "end": _local(person, i["end"]),
+                         "planet": i["planet"], "house": i["house"], "area": HOUSE_MEANING.get(i["house"], ""),
+                         "scenes": list(i["scenes"]), "care": i.get("care"), "note": i.get("note"),
+                         "good": bool(i.get("good")), "reason": i.get("reason", ""), "src": i.get("src", "")})
+    rows.sort(key=lambda r: (r["planet"], r["house"], r["start"]))
+    out: list[dict] = []
+    for r in rows:
+        prev = out[-1] if out else None
+        if (prev and prev["planet"] == r["planet"] and prev["house"] == r["house"]
+                and prev["scenes"] == r["scenes"] and r["start"] <= prev["end"] + timedelta(days=1)):
+            prev["end"] = max(prev["end"], r["end"])
+        else:
+            out.append(dict(r))
+    for r in out:
+        r["start_open"] = r["start"] <= date(first, 1, 1)
+        r["end_open"] = r["end"] >= date(last + 1, 1, 1)
+    out.sort(key=lambda r: r["start"])
+    return out
+
+
+def span_text(it: dict) -> str:
+    """Dates for a card, always with the year; says so when a window runs past what was worked out."""
+    a = f"before {it['start']:%Y}" if it.get("start_open") else f"{it['start']:%d %b %Y}"
+    if it.get("end_open"):
+        return f"From {a}, running past {it['end'].year - 1}"
+    return f"{a[0].upper()}{a[1:]} – {it['end']:%d %b %Y}"
+
+
 def home_view(person: Person, now: datetime | None = None) -> dict:
     now = now or datetime.now(person.tz)
-    tl = year_view(person, now.year)
-    upcoming = [i for i in tl["items"] if i["end"] >= now.date()]
-    upcoming.sort(key=lambda i: (i["start"] < now.date(), i["start"]))
-    return {"day": day_view(person, now.date()), "dasha": dasha_view(person, now)["running"][:2],
-            "coming": upcoming[:3]}
+    today = now.date()
+    rows = stretches(person, now.year - 1, now.year + 1)
+    running = sorted((r for r in rows if r["start"] <= today <= r["end"]), key=lambda r: r["end"])
+    coming = [r for r in rows if r["start"] > today]
+    return {"day": day_view(person, today), "dasha": dasha_view(person, now)["running"][:2],
+            "now": running[:3], "coming": coming[:3]}
 
 
 def year_view(person: Person, year: int) -> dict:
-    tl = scenes.timeline(person.chart, year, person.chart.settings)
+    tl = _timeline(person, year)
 
     def item(i):
-        s = i["start"].astimezone(person.tz).date() if hasattr(i["start"], "astimezone") else _d(str(i["start"]))
-        e = i["end"].astimezone(person.tz).date() if hasattr(i["end"], "astimezone") else _d(str(i["end"]))
+        s, e = _local(person, i["start"]), _local(person, i["end"])
         if e > date(year, 12, 31):
             e = date(year, 12, 31)
         return {"start": s, "end": e, "planet": i["planet"], "house": i["house"],

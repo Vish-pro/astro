@@ -1,9 +1,9 @@
-"""Soft raised (neumorphic) widgets drawn with Kivy's BoxShadow: cards, pills, wells, toggles, bars."""
+"""Soft raised (neumorphic) widgets with shared shadow images (ui/shadow.py): cards, pills, wells, toggles, bars."""
 from __future__ import annotations
 
 from kivy.animation import Animation
+from kivy.clock import Clock
 from kivy.graphics import Color, Ellipse, Line, RoundedRectangle
-from kivy.graphics.boxshadow import BoxShadow
 from kivy.metrics import dp, sp
 from kivy.properties import BooleanProperty, ListProperty, NumericProperty, StringProperty
 from kivy.uix.behaviors import ButtonBehavior
@@ -12,6 +12,7 @@ from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
+from . import shadow
 from . import theme as T
 
 
@@ -29,29 +30,27 @@ class Soft:
     depth = NumericProperty(dp(5))
 
     def init_soft(self):
-        self.bind(pos=self._soft, size=self._soft, mode=self._soft, fill=self._soft, radius=self._soft)
-        self._soft()
+        # Redraw once per frame, after layout has settled, not on every move during layout.
+        self._soft_later = Clock.create_trigger(self._soft, 0)
+        self.bind(pos=self._soft_later, size=self._soft_later, mode=self._soft, fill=self._soft_later,
+                  radius=self._soft_later)
+        self._soft_later()
 
     def _soft(self, *_):
         cb = self.canvas.before
         cb.clear()
         r, d = self.radius, self.depth
-        br = (r, r, r, r)
+        pos, size = tuple(self.pos), tuple(self.size)
+        shadows = size[0] >= 4 and size[1] >= 4  # nothing to shade before layout gives a size
         with cb:
-            if self.mode == "raised":
-                Color(*T.SHADOW_DARK)
-                BoxShadow(pos=self.pos, size=self.size, offset=(d, -d), blur_radius=d * 3, border_radius=br)
-                Color(*T.SHADOW_LIGHT)
-                BoxShadow(pos=self.pos, size=self.size, offset=(-d, d), blur_radius=d * 3, border_radius=br)
+            if self.mode == "raised" and shadows:
+                shadow.outer(pos, size, r, d * 3, (d, -d), T.SHADOW_DARK)
+                shadow.outer(pos, size, r, d * 3, (-d, d), T.SHADOW_LIGHT)
             Color(*self.fill)
-            RoundedRectangle(pos=self.pos, size=self.size, radius=[r])
-            if self.mode == "inset":
-                Color(*T.SHADOW_DARK)
-                BoxShadow(pos=self.pos, size=self.size, offset=(d * 0.6, -d * 0.6), blur_radius=d * 2,
-                          border_radius=br, inset=True)
-                Color(*T.SHADOW_LIGHT)
-                BoxShadow(pos=self.pos, size=self.size, offset=(-d * 0.6, d * 0.6), blur_radius=d * 2,
-                          border_radius=br, inset=True)
+            RoundedRectangle(pos=pos, size=size, radius=[r])
+            if self.mode == "inset" and shadows:
+                shadow.inset(pos, size, r, d * 2, (d * 0.6, -d * 0.6), T.SHADOW_DARK)
+                shadow.inset(pos, size, r, d * 2, (-d * 0.6, d * 0.6), T.SHADOW_LIGHT)
 
 
 class Card(Soft, BoxLayout):
@@ -444,3 +443,30 @@ class Cell(Soft, BoxLayout):
         super().__init__(**kw)
         self.mode, self.radius, self.depth = mode, radius, dp(3)
         self.init_soft()
+
+
+class CheckRow(ButtonBehavior, BoxLayout):
+    """A tick box with its sentence; starts unticked unless told otherwise. The whole row is the target."""
+    checked = BooleanProperty(False)
+
+    def __init__(self, text, checked=False, **kw):
+        super().__init__(orientation="horizontal", size_hint_y=None, spacing=dp(12), **kw)
+        self.box = Well(icon="check", size=34, color=T.WHITE, mode="inset", glyph_size=18)
+        self.box.pos_hint = {"center_y": 0.5}
+        self.add_widget(self.box)
+        self.label = Txt(text, size=14)
+        self.label.pos_hint = {"center_y": 0.5}
+        self.add_widget(self.label)
+        self.label.bind(height=lambda *_: setattr(self, "height", max(dp(46), self.label.height + dp(12))))
+        self.bind(checked=self._look)
+        self.checked = checked
+        self._look()
+
+    def _look(self, *_):
+        on = self.checked
+        self.box.mode = "flat" if on else "inset"
+        self.box.fill = list(T.ACCENT if on else T.SURFACE)
+        self.box.color = T.WHITE if on else (0, 0, 0, 0)
+
+    def on_release(self):
+        self.checked = not self.checked
