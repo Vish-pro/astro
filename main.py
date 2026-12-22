@@ -5,6 +5,7 @@ leads to the home dashboard, questions, the transit timeline, charts, dasha peri
 panchang and numerology. No AI, no internet: every answer comes from the rules in rules/.
 """
 from __future__ import annotations
+import re
 
 import threading
 import traceback
@@ -68,6 +69,19 @@ def centered(w):
     box.add_widget(w)
     box.add_widget(Widget())
     return box
+
+
+def source_name(src: str) -> str:
+    """Turn the rule file's short citation into words a reader understands."""
+    src = (src or "").strip()
+    if src in ("CL", "gochar"):
+        return "classical transit rules (Phaladeepika, ch. 26)"
+    if src.startswith("BPHS"):
+        return "Brihat Parashara Hora Shastra" + src[4:].replace(" ", ", ch. ", 1)
+    m = re.match(r"V(\d+)\s+(.+)", src)
+    if m:
+        return f"teaching video {m.group(1)}, at {m.group(2)}"
+    return src
 
 
 class Root(FloatLayout):
@@ -929,7 +943,7 @@ class AstroApp(App):
         for e in extra:
             card.add_widget(Txt(e, size=12, color=T.MUTED))
         if c.get("src"):
-            card.add_widget(Txt(f"Source: {c['src']}", size=11, color=T.FAINT))
+            card.add_widget(Txt(f"Source: {source_name(c['src'])}", size=11, color=T.FAINT))
         return card
 
     def _planet_cell(self, g):
