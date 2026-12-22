@@ -32,7 +32,7 @@ from ui.chart import ChartView
 from ui.widgets import (Bar, Card, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
                         Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.17"
+APP_VERSION = "0.18"
 TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
               "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
               "education": "report", "travel": "airplane", "legal": "shield", "family": "home",
@@ -67,7 +67,19 @@ def centered(w):
 
 
 class Scrim(ButtonBehavior, Widget):
-    pass
+    """The dimmed layer behind the side menu. It only catches taps while the menu is open."""
+    active = False
+
+    def on_touch_down(self, touch):
+        if not self.active:
+            return False  # let the tap reach the page underneath
+        return super().on_touch_down(touch)
+
+    def on_touch_move(self, touch):
+        return super().on_touch_move(touch) if self.active else False
+
+    def on_touch_up(self, touch):
+        return super().on_touch_up(touch) if self.active else False
 
 
 class DateBoxes(Col):
@@ -117,7 +129,7 @@ class TimeBoxes(Col):
         self.mi = Stepper("MM", 0, 59, on_change=self._echo)
         self.hh.field.input.next_box = self.mi.field.input
         self.seg = Segmented(["AM", "PM"], on_change=self._echo, height=56)
-        self.hh.size_hint_x, self.mi.size_hint_x, self.seg.size_hint_x = 0.3, 0.3, 0.4
+        self.hh.size_hint_x, self.mi.size_hint_x, self.seg.size_hint_x = 0.33, 0.33, 0.34
         self.add_widget(Row(self.hh, self.mi, self.seg, height=dp(56), spacing=dp(8)))
         self.echo = Txt("", size=13, color=T.MUTED)
         self.add_widget(self.echo)
@@ -319,7 +331,7 @@ class AstroApp(App):
     # ---------------------------------------------------------------- side menu
     def _build_drawer(self):
         self.drawer_open = False
-        self.scrim = Scrim(opacity=0, disabled=True)
+        self.scrim = Scrim(opacity=0)
         with self.scrim.canvas:
             Color(0.1, 0.12, 0.2, 0.35)
             self._scrim_rect = Rectangle()
@@ -383,13 +395,13 @@ class AstroApp(App):
             return
         self._fill_menu()
         self.drawer_open = True
-        self.scrim.disabled = False
+        self.scrim.active = True
         Animation(opacity=1, d=0.2).start(self.scrim)
         Animation(x=0, d=0.25, t="out_cubic").start(self.panel)
 
     def close_drawer(self, animate=True):
         self.drawer_open = False
-        self.scrim.disabled = True
+        self.scrim.active = False
         Animation.cancel_all(self.scrim)
         Animation.cancel_all(self.panel)
         if animate:

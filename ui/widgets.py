@@ -305,19 +305,41 @@ class Field(Soft, BoxLayout):
     """Inset text box."""
 
     def __init__(self, hint, digits=0, height=52, multiline=False, center=False, size=17, **kw):
-        super().__init__(size_hint_y=None, height=dp(height), padding=(dp(14), dp(6)), **kw)
+        super().__init__(size_hint_y=None, height=dp(height), padding=(dp(4) if center else dp(14), dp(6)), **kw)
         self.mode, self.radius, self.depth = "inset", dp(16), dp(4)
         self.input = TextInput(hint_text=hint, multiline=multiline, background_normal="", background_active="",
                                background_color=(0, 0, 0, 0), foreground_color=T.INK, hint_text_color=T.FAINT,
                                cursor_color=T.ACCENT, font_size=sp(size), write_tab=False,
-                               halign="center" if center else "left",
-                               padding=(dp(2), (dp(height) - dp(12) - sp(size) * 1.25) / 2))
+                               halign="left",
+                               padding=(0 if center else dp(2), max(0, (dp(height) - dp(12) - sp(size) * 1.25) / 2)))
         if digits:
             self.input.input_type, self.input.input_filter = "number", "int"
         self.input.maxlen, self.input.next_box = digits or 0, None
         self.input.bind(text=self._limit)
         self.add_widget(self.input)
         self.init_soft()
+        if center:  # small boxes: shrink the text so the hint (DD, MM, YYYY, HH) always fits, then centre it
+            self.base_size = sp(size)
+            self.input.bind(width=self._fit, text=self._fit)
+
+    def _fit(self, *_):
+        from kivy.core.text import Label as CoreLabel
+        ti = self.input
+        room = ti.width - ti.padding[0] - ti.padding[2] - dp(6)
+        fs = self.base_size
+        sample = max(ti.hint_text, "8" * max(ti.maxlen, 2), key=len)
+        while fs > sp(10):
+            lab = CoreLabel(text=sample, font_size=fs)
+            lab.refresh()
+            if lab.texture.width <= room:
+                break
+            fs -= 1
+        ti.font_size = fs
+        # Centre by padding rather than halign: Kivy's centred hint text can be cut off on phones.
+        shown = CoreLabel(text=ti.text or ti.hint_text, font_size=fs)
+        shown.refresh()
+        left = max(dp(2), (ti.width - shown.texture.width) / 2 - dp(1))
+        ti.padding = (left, max(0, (self.height - dp(12) - fs * 1.25) / 2), dp(2), 0)
 
     def _limit(self, inst, val):
         if inst.maxlen and len(val) > inst.maxlen:
@@ -384,7 +406,7 @@ class Stepper(BoxLayout):
         self.lo, self.hi, self.wrap, self.on_change = lo, hi, wrap, on_change
         self.field = Field(hint, digits=digits, center=True, size=20, height=56)
         self.add_widget(self.field)
-        btns = BoxLayout(orientation="vertical", size_hint=(None, 1), width=dp(30))
+        btns = BoxLayout(orientation="vertical", size_hint=(None, 1), width=dp(26))
         for name, step in (("chev-up", 1), ("chev-down", -1)):
             b = IconTap(name, lambda s=step: self.step(s), size=22)
             btns.add_widget(b)
