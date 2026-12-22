@@ -8,7 +8,8 @@ PKG=io.github.vishpro.astro
 OUT=device-shots
 mkdir -p "$OUT"
 # Never let one adb call hang the whole job (an offline device makes adb wait forever).
-adb() { if [ "${1:-}" = install ]; then timeout 180 command adb "$@"; else timeout 40 command adb "$@" </dev/null; fi; }
+ADB=$(command -v adb) || { echo "adb not found"; exit 1; }
+adb() { if [ "${1:-}" = install ]; then timeout 180 "$ADB" "$@"; else timeout 40 "$ADB" "$@" </dev/null; fi; }
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 kb_shown() { adb shell dumpsys input_method | grep -qE "mInputShown=true|mIsInputViewShown=true"; }
