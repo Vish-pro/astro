@@ -38,7 +38,7 @@ from ui.chart import ChartView
 from ui.widgets import (Bar, Card, CheckRow, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
                         Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.21"
+APP_VERSION = "0.22"
 TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
               "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
               "education": "report", "travel": "airplane", "legal": "shield", "family": "home",

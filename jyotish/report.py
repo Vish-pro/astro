@@ -441,15 +441,47 @@ def _activation(chart, planets: list[str], when: datetime) -> list[str]:
     return out[:6] + ([("; ".join(ages)) + "."] if ages else [])
 
 
+TEACH_NAME = {"Budha-Aditya": "Budhaditya", "Gajakesari": "Gajakesari", "Ruchaka": "Ruchaka", "Bhadra": "Bhadra",
+              "Hamsa": "Hamsa", "Malavya": "Malavya", "Sasa": "Shasha", "Parivartana": "Parivartan",
+              "Dhana": "Dhana"}
+WORK_FIELD = {6: "a job or service work", 7: "once the spouse or a business partner arrives",
+              10: "after you have learnt your profession", 12: "work abroad or with foreign links"}
+
+
+def _teaching_for(raj: dict, key: str, planets: list[str]) -> tuple[dict | None, str | None]:
+    """The teaching's own reading of a classical yoga: its entry if it counts it, or its reason if not."""
+    name = TEACH_NAME.get(key)
+    if not name:
+        return None, None
+    for f in raj.get("found", []):
+        if f["name"] == name and set(f["planets"]) & set(planets):
+            return f, None
+    for n in raj.get("near", []):
+        if n.startswith(name):
+            return None, n
+    return None, None
+
+
+def _work_line(planets: list[str], house: int) -> str:
+    extra = f", which for the {_o(house)} house means {WORK_FIELD[house]}" if house in WORK_FIELD else ""
+    return (f"As taught, it gives most when you work in the field of {' and '.join(planets)} and of your "
+            f"{_o(house)} house ({reading.HOUSE_MEANING[house]}){extra}.")
+
+
 def yoga_report(chart, when: datetime | None = None) -> list[dict]:
     tz = ZoneInfo(chart.birth.place.tz)
     when = when or datetime.now(tz)
     R = rules()["yogas"]
     rd = reading.reading(chart, when)
+    raj = rd.get("raj_yoga_teaching") or {}
     out = []
+    seen_teach = set()
     for y in yogas.find(chart):
         key = _key_for(y["yoga"])
         meta = R.get(key, {"areas": [], "good": True, "effect": ""})
+        teach, not_counted = _teaching_for(raj, key, y["planets"])
+        if teach:
+            seen_teach.add((teach["name"], tuple(teach["planets"])))
         fs = [facts(chart, p) for p in y["planets"]]
         weak = [f["planet"] for f in fs if f["band"] == "weak"]
         strong = [f["planet"] for f in fs if f["band"] == "strong"]
@@ -464,14 +496,48 @@ def yoga_report(chart, when: datetime | None = None) -> list[dict]:
             strength = "Strong"
         else:
             strength = "Medium"
+        if teach and teach.get("spoiled_by"):
+            spoil = sorted(set(teach["spoiled_by"]))
+            if strength == "Strong":
+                strength = "Medium"
+        if not_counted and strength in ("Strong", "Medium"):
+            strength = "Weak"
         notes = [f"{f['planet']}: {f['band']} ({'; '.join(f['why'])})" for f in fs]
         if spoil and not cancelled:
             notes.append("Weakened by " + ", ".join(spoil) + " touching the planets that form it "
-                         "(as taught, this leaves roughly half the result).")
+                         "(as taught, this leaves roughly 40 to 60 percent of the result).")
+        if not_counted:
+            notes.append("As taught: " + not_counted)
+        effect = meta["effect"]
+        if teach:
+            effect = (effect + " As taught: " + teach["text"]).strip()
+        strengthen = _remedy(rd, key)
+        if teach or key in ("Raja", "Dhana", "Yogakaraka"):
+            strengthen = [_work_line(y["planets"], chart.house_of(y["planets"][0]))] + \
+                (["As taught, it switches on in the major, sub or sub-sub period of a planet that forms it."]
+                 if teach else strengthen)
         out.append({"name": y["yoga"], "good": meta["good"] and not cancelled, "formed_by": y["why"],
-                    "planets": y["planets"], "strength": strength, "notes": notes, "effect": meta["effect"],
+                    "planets": y["planets"], "strength": strength, "notes": notes, "effect": effect,
                     "areas": meta["areas"], "activation": _activation(chart, y["planets"], when),
-                    "strengthen": _remedy(rd, key), "source": y["source"]})
+                    "strengthen": strengthen,
+                    "source": y["source"] + ("; teaching video V22" if teach or not_counted else "")})
+
+    # yogas only the teaching names (Karmadhipati, Gajakesari in its "together" form)
+    for t in raj.get("found", []):
+        if (t["name"], tuple(t["planets"])) in seen_teach or t["name"] in ("Parivartan",):
+            continue
+        if any(o["name"].startswith(t["name"]) or TEACH_NAME.get(o["name"].split(" (")[0]) == t["name"]
+               for o in out):
+            continue
+        fs = [facts(chart, p) for p in t["planets"]]
+        out.append({"name": f"{t['name']} (as taught)", "good": True,
+                    "formed_by": t.get("note") or ", ".join(t["planets"]), "planets": t["planets"],
+                    "strength": "Medium" if t.get("spoiled_by") else "Strong",
+                    "notes": [f"{f['planet']}: {f['band']} ({'; '.join(f['why'])})" for f in fs]
+                    + (["Weakened by " + ", ".join(t["spoiled_by"])] if t.get("spoiled_by") else []),
+                    "effect": t["text"], "areas": ["career", "money_job"],
+                    "activation": _activation(chart, t["planets"], when),
+                    "strengthen": [_work_line(t["planets"], t["house"])], "source": "Teaching video V22"})
 
     for b in (rd.get("bad_yoga_teaching") or {}).get("found", []):
         out.append({"name": f"{b['name']} (difficult)", "good": False, "formed_by": b["how"],
@@ -482,29 +548,70 @@ def yoga_report(chart, when: datetime | None = None) -> list[dict]:
                     "strengthen": ["Remedy as taught: " + b["text"].split("Remedy", 1)[1].lstrip(" :")]
                     if "Remedy" in b["text"] else ["No remedy is cited for this one."],
                     "source": "Teaching video (rules/reading_method.yaml)"})
+    def _drop_classical(prefix: str, planets: list[str] | None = None) -> str:
+        """Remove the classical entry the teaching entry replaces; return its source so it stays cited."""
+        for i, o in enumerate(out):
+            if o["name"].startswith(prefix) and (planets is None or o["planets"][:1] == planets[:1]):
+                return "; " + out.pop(i)["source"]
+        return ""
+
     gc = rd.get("guru_chandal_teaching") or {}
     if gc.get("formed"):
+        txt = gc.get("text", "")
+        remedies = txt.split("Remedies:", 1)[1].strip(" .") if "Remedies:" in txt else ""
+        notes = [f"In this house, as taught: {gc['house_text']}"] if gc.get("house_text") else []
+        notes += [f"As taught, Jupiter's help reaches you through your {rel}: {pl} {why}."
+                  for pl, rel, why in gc.get("links", [])][:2]
         out.append({"name": "Guru Chandal (difficult)", "good": False, "formed_by": gc["formed"],
-                    "planets": ["Jupiter", "Rahu"], "strength": "Present", "notes": [],
+                    "planets": ["Jupiter", "Rahu"], "strength": "Present", "notes": notes,
                     "effect": R["Guru-Chandal"]["effect"], "areas": R["Guru-Chandal"]["areas"],
-                    "activation": _activation(chart, ["Jupiter", "Rahu"], when),
-                    "strengthen": ["No separate remedy is cited in the notes read so far."],
-                    "source": "Teaching video (rules/reading_method.yaml)"})
+                    "activation": ["As taught, it is strongest in Jupiter or Rahu periods, most of all a Rahu "
+                                   "sub-period inside the Jupiter major period."]
+                    + _activation(chart, ["Jupiter", "Rahu"], when),
+                    "strengthen": [f"Remedies as taught: {remedies}."] if remedies
+                    else ["No separate remedy is cited in the notes read so far."],
+                    "source": "Teaching video V24" + _drop_classical("Guru-Chandala")})
     for v in rd.get("vipreet_teaching") or []:
-        out.append({"name": "Vipareeta Raja", "good": True, "formed_by": v.get("text", ""),
-                    "planets": [v.get("planet")] if v.get("planet") else [], "strength": "Medium", "notes": [],
-                    "effect": R["Vipareeta"]["effect"], "areas": R["Vipareeta"]["areas"],
-                    "activation": _activation(chart, [v["planet"]], when) if v.get("planet") else [],
-                    "strengthen": ["No method is cited."], "source": "Teaching video"})
+        lord = v.get("lord")
+        if not lord:
+            continue
+        strong_ll = v.get("lagna_lord_strong")
+        notes = [f"{lord} rules your {_o(v['of_house'])} house and sits in your {_o(v['in_house'])}."]
+        if strong_ll:
+            notes.append(f"Your lagna lord {v['lagna_lord']} is strong, which, as taught, it needs in order to deliver.")
+        else:
+            notes.append(f"Your lagna lord {v['lagna_lord']} is not strong, and as taught the yoga delivers "
+                         "only when it is, so expect the hard part more than the rise.")
+        if v.get("intensified_by"):
+            notes.append("Made more extreme, both the trouble and the rise, by " + ", ".join(v["intensified_by"]) + ".")
+        if v.get("softened_by") or v.get("jupiter_aspect"):
+            notes.append("Softened by " + ", ".join(v.get("softened_by") or ["Jupiter's aspect"]) + ".")
+        out.append({"name": f"Vipareeta Raja ({v.get('type', '')})".replace(" ()", ""), "good": True,
+                    "formed_by": f"lord of the {_o(v['of_house'])} house in the {_o(v['in_house'])} house",
+                    "planets": [lord], "strength": "Medium" if strong_ll else "Weak", "notes": notes,
+                    "effect": v.get("text") or R["Vipareeta"]["effect"], "areas": R["Vipareeta"]["areas"],
+                    "activation": ["As taught, it switches on in a hard stretch in the major, sub or sub-sub period "
+                                   f"of {lord}: the trouble comes first, then a sudden rise."]
+                    + _activation(chart, [lord], when),
+                    "strengthen": ["As taught, Jupiter or Venus joining it, or Jupiter's aspect, softens both the "
+                                   "trouble and the rise; a strong lagna lord is what lets it deliver."],
+                    "source": "Teaching video V21" + _drop_classical("Viparita Raja", [lord])})
     for n in rd.get("neech_bhang_teaching") or []:
         if n.get("cancelled"):
             out.append({"name": f"Neecha-bhanga ({n['planet']})", "good": True,
                         "formed_by": f"{n['planet']} is debilitated in {n['sign']}, but " + "; ".join(n["met"]),
-                        "planets": [n["planet"]], "strength": "Medium", "notes": [n.get("debilitated_text") or ""],
+                        "planets": [n["planet"]], "strength": "Medium",
+                        "notes": [x for x in [n.get("debilitated_text")] if x],
                         "effect": n.get("text") or R["Neecha-bhanga"]["effect"],
                         "areas": R["Neecha-bhanga"]["areas"],
-                        "activation": _activation(chart, [n["planet"]], when),
-                        "strengthen": ["No method is cited."], "source": "Teaching video"})
+                        "activation": [f"As taught, {n['planet']} then acts like an exalted planet; it shows in "
+                                       f"{n['planet']}'s own periods."] + _activation(chart, [n["planet"]], when),
+                        "strengthen": ["No remedy is taught for this one; the cancellation itself does the work."],
+                        "source": "Teaching video V37" + _drop_classical("Neecha Bhanga", [n["planet"]])})
+        else:
+            for o in out:
+                if o["name"] == "Neecha Bhanga" and o["planets"][:1] == [n["planet"]]:
+                    o["notes"].append("The teaching's three checks do not cancel it, so read it as partly working.")
     out.sort(key=lambda r: (not r["good"], r["strength"] == "Cancelled", r["name"]))
     return out
 

@@ -62,3 +62,25 @@ def test_every_chart_says_what_it_is_for(person):
             continue
         v = report.varga_reading(person.chart, code)
         assert v["use"] and v["lines"], code
+
+
+@pytest.mark.parametrize("born,hm", [(date(2001, 11, 23), "22:45"), (date(1985, 8, 2), "07:10"),
+                                     (date(1992, 3, 14), "16:20")])
+def test_yogas_are_not_listed_twice_and_teaching_is_wired(born, hm):
+    p = appcore.make_person(born, hm, appcore.find_places("Udupi")[0][0], "Test")
+    ys = report.yoga_report(p.chart, datetime(2026, 12, 22, tzinfo=p.tz))
+    names = [y["name"] for y in ys]
+    # one entry per yoga: the teaching's reading replaces the classical one and keeps its source
+    assert not (any(n.startswith("Guru Chandal") for n in names) and "Guru-Chandala" in names)
+    for y in ys:
+        if y["name"].startswith("Vipareeta"):
+            assert y["planets"] and y["activation"] and "lagna lord" in " ".join(y["notes"])
+            assert not any(n.startswith("Viparita Raja") and ys[names.index(n)]["planets"] == y["planets"]
+                           for n in names)
+        if y["name"].startswith("Neecha-bhanga ("):
+            pl = y["planets"][0]
+            assert not any(o["name"] == "Neecha Bhanga" and o["planets"][:1] == [pl] for o in ys)
+        if y["name"].startswith("Guru Chandal"):
+            assert y["strengthen"][0].startswith("Remedies as taught")
+        if "V22" in y["source"] and not any("does not count" in n for n in y["notes"]):
+            assert y["strengthen"][0].startswith("As taught")
