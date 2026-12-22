@@ -21,10 +21,16 @@ for i in $(seq 1 120); do
   sleep 3
 done
 echo "app main loop started: ${ready:-no} after about $((i * 3)) s"
+echo "device ABIs: $(adb shell getprop ro.product.cpu.abilist)"
 sleep 8
 shot 01_start
 echo "--- python log ---"; pylog 40; echo "---"
-adb shell pidof "$PKG" >/dev/null || { echo "FAIL: app is not running"; adb logcat -d > "$OUT/logcat.txt"; exit 1; }
+if ! adb shell pidof "$PKG" >/dev/null; then
+  echo "FAIL: app is not running"; echo "--- crash log ---"
+  adb logcat -d -b crash | tail -n 60
+  adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F | tail -n 40
+  adb logcat -d > "$OUT/logcat.txt"; exit 1
+fi
 [ -n "$ready" ] || { echo "FAIL: app never reached its main loop"; adb logcat -d > "$OUT/logcat.txt"; exit 1; }
 
 read -r W H < <(adb shell wm size | tail -1 | sed -E 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/')
