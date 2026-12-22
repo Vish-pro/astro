@@ -16,6 +16,7 @@ if not os.environ.get("DISPLAY"):
 os.environ.setdefault("KIVY_NO_ARGS", "1")
 os.environ["ASTRO_DATA"] = __import__("tempfile").mkdtemp(prefix="astro-test-")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from kivy.app import App
 from kivy.base import EventLoop  # noqa: E402
 from kivy.core.window import Window  # noqa: E402
 from kivy.tests.common import UnitTestTouch  # noqa: E402
@@ -30,6 +31,11 @@ def settle(n=12):
 
 def tap(w):
     settle(3)
+    app = App.get_running_app()
+    for _ in range(200):  # a person's next tap comes after the page has opened
+        if not app.taps_blocked():
+            break
+        settle(1)
     x, y = w.to_window(*w.center)
     assert 0 <= x <= Window.width and 0 <= y <= Window.height, f"{w} is off screen at {(x, y)}"
     t = UnitTestTouch(x, y)
@@ -124,3 +130,24 @@ def test_menu_opens_closes_and_navigates_by_tap(app):
     assert app.bar_title.text == "Job and career"
     tap(app.bar_btn)  # back arrow
     assert app.bar_title.text == "Ask a question"
+
+
+def test_double_tap_opens_one_page_only(app):
+    app.home()
+    settle()
+    while app.taps_blocked():
+        settle(1)
+    app.open_root(app.show_topics)
+    settle()
+    while app.taps_blocked():
+        settle(1)
+    depth = len(app.stack)
+    tile = next(w for w in app.col.children[::-1] if type(w).__name__ == "Tile")
+    x, y = tile.to_window(*tile.center)
+    for _ in range(3):  # three quick taps on the same spot
+        t = UnitTestTouch(x, y)
+        t.touch_down()
+        t.touch_up()
+        settle(1)
+    settle(5)
+    assert len(app.stack) == depth + 1, "one tap opened one page; the quick repeats were ignored"

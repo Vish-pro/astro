@@ -761,6 +761,8 @@ def neech_bhang_teaching(chart) -> list[dict]:
     for p, ex in EXALTATION.items():
         if p not in chart.bodies or chart.bodies[p].sign != (ex + 6) % 12:
             continue
+        if p not in r["debilitated"]:  # the video reads the seven planets only, not the nodes
+            continue
         h = chart.house_of(p)
         disp, exl = SIGN_LORD[chart.bodies[p].sign], SIGN_LORD[ex]
 

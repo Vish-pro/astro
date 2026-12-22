@@ -612,3 +612,47 @@ def transit_cards(person: Person, start: date, end: date, big_only: bool = False
         cards[1]["inside"] = cards[0]["inside"] + cards[1]["inside"]
         cards.pop(0)
     return cards
+
+
+# ---------------------------------------------------------------- shared readings (jyotish/report.py)
+
+def lagna_report_view(person: Person) -> dict:
+    from jyotish import report
+    return report.lagna_report(person.chart)
+
+
+def doshas_view(person: Person) -> list[dict]:
+    from jyotish import report
+    return report.doshas(person.chart, datetime.now(person.tz))
+
+
+def yogas_view(person: Person) -> list[dict]:
+    from jyotish import report
+    return report.yoga_report(person.chart, datetime.now(person.tz))
+
+
+def varga_reading_view(person: Person, code: str) -> dict:
+    from jyotish import report
+    return report.varga_reading(person.chart, code)
+
+
+def period_view(person: Person, lords: list[str], now: datetime | None = None) -> dict:
+    """One period (major, sub or sub-sub) explained from this chart, with the next level down."""
+    from jyotish import dasha, report
+    now = now or datetime.now(person.tz)
+    chain = report.chain_for(person.chart, lords)
+    p = chain[-1]
+    rd = report.period_reading(person.chart, lords)
+    subs = []
+    if len(lords) < 3:
+        subs = [{"lord": s.lord, "start": s.start.astimezone(person.tz).date(),
+                 "end": s.end.astimezone(person.tz).date(), "current": s.start <= now < s.end}
+                for s in dasha.subperiods(p)]
+    level = ("Major period", "Sub-period", "Sub-sub-period")[len(lords) - 1]
+    return dict(rd, level=level, start=p.start.astimezone(person.tz).date(), end=p.end.astimezone(person.tz).date(),
+                current=p.start <= now < p.end, subs=subs)
+
+
+def report_facts_line(f: dict) -> str:
+    from jyotish import report
+    return report.facts_line(f)

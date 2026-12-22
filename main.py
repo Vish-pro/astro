@@ -9,6 +9,7 @@ import re
 
 import os
 import threading
+import time
 import traceback
 from datetime import date, datetime
 
@@ -37,7 +38,7 @@ from ui.chart import ChartView
 from ui.widgets import (Bar, Card, CheckRow, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
                         Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.20"
+APP_VERSION = "0.21"
 TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
               "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
               "education": "report", "travel": "airplane", "legal": "shield", "family": "home",
@@ -48,6 +49,10 @@ BAND_ICON = {"good": "check-circle", "mixed": "alert-circle", "hard": "close-cir
 
 def esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("[", "&bl;").replace("]", "&br;")
+
+
+def hexc(rgba) -> str:
+    return "#" + "".join(f"{int(round(c * 255)):02x}" for c in rgba[:3])
 
 
 def chips(items):
@@ -65,6 +70,11 @@ def info_chip(text, dot=None):
 
 def centered(w):
     """Centre a widget vertically in a row; a fixed-width widget keeps its width."""
+    if w.size_hint_y is None:
+        # A widget with its own height: centre it with pos_hint, so the row still counts that height
+        # (a wrapping box with no height would let the row shrink and the text spill out of its card).
+        w.pos_hint = {"center_y": 0.5}
+        return w
     box = BoxLayout(orientation="vertical")
     if w.size_hint_x is None:
         box.size_hint_x, box.width = None, w.width
@@ -91,6 +101,12 @@ class Root(FloatLayout):
     """The app's top layer. Logs where each tap lands and whether something took it."""
 
     def on_touch_down(self, touch):
+        app = App.get_running_app()
+        if app is not None and getattr(app, "taps_blocked", lambda: False)():
+            # A page is opening or loading: swallow the tap so a quick second tap cannot open the
+            # page after this one.
+            Logger.info(f"Astro: tap ignored while a page opens ({touch.x:.0f}, {touch.y:.0f})")
+            return True
         took = super().on_touch_down(touch)
         Logger.info(f"Astro: tap at ({touch.x:.0f}, {touch.y:.0f}) of {self.width:.0f}x{self.height:.0f}, "
                     f"handled={bool(took)}")
@@ -211,6 +227,8 @@ class AstroApp(App):
         self.stack: list = []
         self.cache: dict = {}
         self.store = profiles.Store(os.environ.get("ASTRO_DATA") or self.user_data_dir)
+        self.editing = None
+        self.people_sheet = None
         Clock.schedule_once(lambda *_: self._send_queued(), 3)
         self.root_widget = Root()
         main = BoxLayout(orientation="vertical")
@@ -222,6 +240,10 @@ class AstroApp(App):
         self.bar_title.bind(size=lambda *_: setattr(self.bar_title, "text_size", self.bar_title.size))
         self.bar.add_widget(self.bar_btn)
         self.bar.add_widget(self.bar_title)
+        self.bar_person = IconTap("account", self.open_people, size=26)
+        self.bar_person.size_hint_x, self.bar_person.width = None, dp(44)
+        self.bar_person.opacity = 0
+        self.bar.add_widget(self.bar_person)
         main.add_widget(self.bar)
         # A finger that moves 8 dp starts a scroll even on top of a tappable card; the bar can be dragged.
         self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(6), bar_color=T.rgba(T.ACCENT, 0.55),
@@ -256,6 +278,8 @@ class AstroApp(App):
         self.bar_btn.icon = "back" if can_back else "menu"
         self.bar_btn.text = T.ICONS[self.bar_btn.icon]
         self.bar_btn.opacity = 1 if (self.person or can_back) else 0
+        self.bar_person.opacity = 1 if self.person else 0
+        self.bar_person.disabled = not self.person
         if sub:
             self.add(Txt(sub, size=14, color=T.MUTED))
 
@@ -289,7 +313,15 @@ class AstroApp(App):
         self.add(r)
 
     # ---------------------------------------------------------------- navigation
+    def taps_blocked(self) -> bool:
+        return self.busy or time.monotonic() < getattr(self, "lock_until", 0.0)
+
+    def hold_taps(self, seconds: float = 0.45):
+        """Ignore taps for a moment after a page change (double taps)."""
+        self.lock_until = time.monotonic() + seconds
+
     def go(self, render):
+        self.hold_taps()
         self.stack.append(render)
         render()
         Logger.info(f"Astro: page {self.bar_title.text!r}, depth {len(self.stack)}")
@@ -297,11 +329,13 @@ class AstroApp(App):
     def back(self) -> bool:
         if self.busy or len(self.stack) <= 1:
             return False
+        self.hold_taps()
         self.stack.pop()
         self.stack[-1]()
         return True
 
     def home(self):
+        self.hold_taps()
         self.close_drawer(animate=False)
         self.stack = [self.show_birth, self.show_home]
         self.show_home()
@@ -356,10 +390,31 @@ class AstroApp(App):
 
         threading.Thread(target=job, daemon=True).start()
 
-    def run_bg(self, title, work, render, root=False):
-        """Show a loading card, run engine work, then render(result) under the title."""
+    def run_bg(self, title, work, render, root=False, key=None):
+        """Show a loading card, run engine work, then render(result) under the title.
+
+        With a key the result is kept for the day (per person), so going back to a page shows it
+        at once instead of working it out again."""
         if self.busy:
             return
+        if key is not None:
+            ck = ("page", key, date.today())
+            if ck in self.cache:
+                data = self.cache[ck]
+
+                def page():
+                    self.header(title, root=root)
+                    render(data)
+
+                if self.stack:
+                    page.origin = getattr(self.stack[-1], "origin", self.stack[-1])
+                    self.stack[-1] = page
+                page()
+                return
+            raw = work
+
+            def work():
+                return self.cache.setdefault(ck, raw())
         self.busy = True
         self.header(title, root=root)
         load = self.add(Card())
@@ -390,6 +445,7 @@ class AstroApp(App):
                 self.header(title, root=root)
                 render(data)
 
+            page.origin = getattr(self.stack[-1], "origin", self.stack[-1])
             self.stack[-1] = page
             page()
 
@@ -439,10 +495,14 @@ class AstroApp(App):
                           ("Next 3 months", "calendar-range", self.show_months),
                           ("Today in detail", "sunny", self.show_today)]),
             ("Charts and reports", [("Birth charts (D1, D9…)", "grid", self.show_charts),
+                                    ("Your nature (lagna report)", "account", self.show_lagna_report),
+                                    ("Dosha check", "shield", self.show_doshas),
+                                    ("Yogas in your chart", "shooting-star", self.show_yogas),
                                     ("Planet positions", "orbit", self.show_planets),
                                     ("Dasha periods", "progress", self.show_dasha),
                                     ("Panchang today", "moon", self.show_panchang),
                                     ("Numerology", "numeric", self.show_numerology)]),
+            ("People", [("Switch person", "account", self.open_people), ("Add a person", "account-edit", "add")]),
             ("Settings", [("Change birth details", "account-edit", None),
                           ("About Astro", "info", self.show_about)]),
         ]
@@ -459,7 +519,9 @@ class AstroApp(App):
             m.add_widget(Txt(gname.upper(), size=12, bold=True, color=T.FAINT))
             for label, icon, fn in items:
                 badge = len(self.recent) if label == "Recent answers" and self.recent else None
-                act = self.change_birth if fn is None else (lambda fn=fn: self.open_root(fn))
+                act = (self.change_birth if fn is None else self.add_person if fn == "add" else
+                       (lambda: (self.close_drawer(animate=False), self.open_people())) if fn == self.open_people
+                       else (lambda fn=fn: self.open_root(fn)))
                 m.add_widget(Tile(label, act, icon=icon, badge=badge, chevron=False, height=dp(56)))
 
     def open_drawer(self):
@@ -501,7 +563,7 @@ class AstroApp(App):
             self.add(Pill("Forget everyone saved on this phone", self._forget_all, icon="delete", height=42, size=14))
             self.section("Or type new details", "pencil")
         card = self.add(Card(spacing=dp(10)))
-        self.f_name = Field("Name (optional, for numerology)")
+        self.f_name = Field("Name (used to save this person and for numerology)")
         card.add_widget(self.f_name)
         card.add_widget(Txt("Date of birth", size=14, bold=True, color=T.MUTED))
         self.f_date = DateBoxes("date of birth")
@@ -646,6 +708,11 @@ class AstroApp(App):
             return
         self.event_dates, self.cache = {}, {}
         try:
+            if getattr(self, "editing", None):
+                old = next((x for x in self.store.items if x.key == self.editing), None)
+                if old is not None:
+                    self.store.remove(old)
+                self.editing = None
             prof = self.store.add(profiles.from_person(self.f_name.text, self.person.born, self.person.time_hm,
                                                        self.picked_place))
             if self.f_consent is not None and self.f_consent.checked and not prof.sent:
@@ -659,13 +726,117 @@ class AstroApp(App):
 
     def change_birth(self):
         self.close_drawer(animate=False)
+        self.editing = None
         self.stack = [self.show_birth]
         self.show_birth()
+
+    def add_person(self):
+        """A blank birth details screen for someone new."""
+        self.close_people()
+        self.close_drawer(animate=False)
+        self.editing, self.picked_place = None, None
+        keep, self.person = self.person, None
+        self.stack = [self.show_birth]
+        self.show_birth()
+        self.person = keep
+        self.bar_btn.opacity = 1 if keep else 0
+        self.bar_person.opacity = 1 if keep else 0
+
+    def edit_person(self, p):
+        self.close_people()
+        self.close_drawer(animate=False)
+        keep, self.person = self.person, None
+        self.stack = [self.show_birth]
+        self.show_birth()
+        self.person = keep
+        self._use_profile(p)
+        self.editing = p.key
+
+    def switch_person(self, p):
+        """Make p the active person and show the same page for them."""
+        try:
+            hit = _places.PlaceHit(p.place, p.lat, p.lon, p.tz, p.country, p.admin1, 0)
+            self.person = appcore.make_person(date.fromisoformat(p.born), p.time_hm, hit, p.name)
+        except Exception as e:  # a damaged saved entry should not close the app
+            Logger.warning(f"Astro: could not switch person: {e}")
+            return
+        self.picked_place = hit
+        self.store.add(p)
+        self.event_dates, self.cache = {}, {}
+        self.close_people()
+        self.close_drawer(animate=False)
+        Logger.info("Astro: switched person")
+        if len(self.stack) < 2:
+            return self.home()
+        top = self.stack[-1]
+        fn = getattr(top, "origin", top)
+        self.stack[-1] = fn
+        self.hold_taps()
+        fn()
+
+    # ---------------------------------------------------------------- people sheet
+    def open_people(self):
+        if not self.person or self.busy:
+            return
+        from kivy.uix.modalview import ModalView
+        self.close_people()
+        mv = ModalView(size_hint=(0.94, None), height=Window.height * 0.78, auto_dismiss=True,
+                       background_color=(0.1, 0.12, 0.2, 0.35))
+        panel = Card(spacing=dp(10), padding=(dp(14), dp(16)))
+        panel.size_hint_y = 1
+        panel.unbind(minimum_height=panel.setter("height"))
+        panel.add_widget(Row(Txt("People", size=20, bold=True), height=dp(34)))
+        panel.add_widget(Txt("Tap a person to see this page for them. Saved only on this phone.", size=13,
+                             color=T.MUTED))
+        sv = ScrollView(do_scroll_x=False, scroll_distance=dp(8), scroll_timeout=200, bar_width=dp(4))
+        lst = Col(spacing=dp(10), padding=(dp(2), dp(4)))
+        sv.add_widget(lst)
+        cur = profiles.from_person(self.person.name, self.person.born, self.person.time_hm,
+                                   self.person.place).key if self.person else None
+        for p in self.store.items:
+            row = Row(spacing=dp(6))
+            now = p.key == cur
+            row.add_widget(Tile(p.label() + ("  · showing" if now else ""), lambda p=p: self.switch_person(p),
+                                icon="account", sub=p.detail(), chevron=False,
+                                icon_color=T.TONE["good"] if now else T.ACCENT))
+            pen = IconTap("pencil", lambda p=p: self.edit_person(p), size=24)
+            pen.size_hint, pen.size = (None, None), (dp(40), dp(48))
+            row.add_widget(centered(pen))
+            row.add_widget(centered(self._delete_button(p)))
+            lst.add_widget(row)
+        if not self.store.items:
+            lst.add_widget(Txt("No one saved yet. People you enter are saved here.", size=13, color=T.MUTED))
+        panel.add_widget(sv)
+        panel.add_widget(Pill("Add a person", self.add_person, icon="account-edit", primary=True, height=48))
+        mv.add_widget(panel)
+        self.people_sheet = mv
+        mv.open()
+
+    def _delete_button(self, p):
+        """First tap arms it, second tap deletes, so one stray tap never loses a person."""
+        b = IconTap("delete", lambda: None, size=24, color=T.TONE["hard"])
+        b.size_hint, b.size = (None, None), (dp(40), dp(48))
+
+        def act():
+            if b.icon == "delete":
+                b.icon, b.text = "alert", T.ICONS["alert"]
+                return
+            self.store.remove(p)
+            self.open_people()
+
+        b.action = act
+        return b
+
+    def close_people(self):
+        mv = getattr(self, "people_sheet", None)
+        if mv is not None:
+            self.people_sheet = None
+            mv.dismiss(animation=False)
 
     # ---------------------------------------------------------------- home
     def show_home(self):
         pr = self.person
-        self.run_bg("Today", lambda: appcore.home_view(pr), self._render_home, root=True)
+        self.run_bg("Today", lambda: appcore.home_view(pr), self._render_home, root=True, key="home")
 
     def _hero_day(self, d, ring=96):
         tone = d["tone"]
@@ -915,7 +1086,7 @@ class AstroApp(App):
         m = today.month + 3
         end = date(today.year + (m - 1) // 12, (m - 1) % 12 + 1, min(today.day, 28))
         self.run_bg("Next 3 months", lambda: appcore.transit_cards(pr, today, end, False),
-                    lambda cards: self._render_cards(cards, None, False), root=True)
+                    lambda cards: self._render_cards(cards, None, False), root=True, key="months")
 
     def _render_cards(self, cards, year, big_only):
         intro = self.add(Card(fill=T.ACCENT_SOFT, spacing=dp(6)))
@@ -1065,21 +1236,28 @@ class AstroApp(App):
     # ---------------------------------------------------------------- today
     def show_today(self):
         pr = self.person
-        self.run_bg("Today in detail", lambda: appcore.day_view(pr), self._render_today, root=True)
+        self.run_bg("Today in detail", lambda: appcore.day_view(pr), self._render_today, root=True, key="today")
 
     def _render_today(self, d):
         self._hero_day(d, ring=84)
         self.add(Txt(f"Sunrise {d['sunrise'][11:16]} · Sunset {d['sunset'][11:16]}", size=13, color=T.MUTED))
-        for a in d["areas"]:
-            c = self.add(Card(spacing=dp(8)))
+        def area(a):
+            c = Card(spacing=dp(8))
             self._area_bar(c, a["label"], a["icon"], a["score"], a["tone"], a["band"])
             for head, tech in a["helping"]:
                 self._reason(c, head, tech, True)
             for head, tech in a["hindering"]:
                 self._reason(c, head, tech, False)
-        self.section("Hours", "clock")
-        self.add(chips([info_chip(self._hour(h), dot=T.TONE["good"]) for h in d["best_hours"]]
-                       + [info_chip(self._hour(h), dot=T.TONE["hard"]) for h in d["caution_hours"]]))
+            return c
+
+        def hours():
+            box = Col(spacing=dp(10))
+            box.add_widget(Txt("Hours", size=17, bold=True))
+            box.add_widget(chips([info_chip(self._hour(h), dot=T.TONE["good"]) for h in d["best_hours"]]
+                                 + [info_chip(self._hour(h), dot=T.TONE["hard"]) for h in d["caution_hours"]]))
+            return box
+
+        self.add_in_steps([lambda a=a: area(a) for a in d["areas"]] + [hours], first=1)
 
     def _reason(self, parent, head, tech, good):
         r = Row(spacing=dp(8))
@@ -1112,10 +1290,142 @@ class AstroApp(App):
         self.add(Txt("Asc marks your rising sign. (R) means the planet was moving backwards at birth. "
                      "North style: houses stay fixed and sign numbers move. South style: signs stay fixed.",
                      size=12, color=T.FAINT))
+        self._chart_reading(code)
 
     def _swap_chart(self, code, style):
         self.stack[-1] = lambda: self.show_charts(code, style)
         self.show_charts(code, style)
+
+    def _chart_reading(self, code):
+        """Under the chart: what this chart is used for and what this one says."""
+        pr = self.person
+        if code == "D1":
+            card = self.add(Card(spacing=dp(8)))
+            card.add_widget(Txt("D1, the lagna chart: what it's used for", size=15, bold=True))
+            card.add_widget(Txt("The birth chart itself: body, nature and the whole life. Every other chart is "
+                                "read together with it.", size=13, color=T.MUTED))
+            card.add_widget(Pill("Read your lagna report", lambda: self.go(self.show_lagna_report), icon="account",
+                                 height=44, size=14))
+            card.add_widget(Pill("Dosha check (Manglik and others)", lambda: self.go(self.show_doshas),
+                                 icon="shield", height=44, size=14))
+            card.add_widget(Pill("Yogas in your chart", lambda: self.go(self.show_yogas), icon="shooting-star",
+                                 height=44, size=14))
+            return
+        key = ("varga", code)
+        if key not in self.cache:
+            self.cache[key] = appcore.varga_reading_view(pr, code)
+        v = self.cache[key]
+        card = self.add(Card(spacing=dp(8)))
+        card.add_widget(Txt(f"{code}: what it's used for", size=15, bold=True))
+        card.add_widget(Txt(v["use"], size=13, color=T.MUTED))
+        card.add_widget(Txt("What yours says", size=15, bold=True))
+        for line in v["lines"]:
+            card.add_widget(Txt("• " + line, size=13))
+        card.add_widget(Txt(v["source"], size=11, color=T.FAINT))
+
+    # ---------------------------------------------------------------- lagna report, doshas, yogas
+    def show_lagna_report(self):
+        pr = self.person
+        self.run_bg("Your nature", lambda: appcore.lagna_report_view(pr), self._render_lagna, root=True,
+                    key="lagna")
+
+    def _render_lagna(self, r):
+        hero = self.add(Card(fill=T.ACCENT))
+        hero.add_widget(Txt(f"{r['lagna']} rising", size=24, bold=True, color=T.WHITE))
+        hero.add_widget(Txt(r["description"], size=14, color=T.rgba(T.WHITE, 0.9)))
+        sections = [("Personality", "account", r["personality"]), ("Your mind (Moon)", "moon", r["mind"]),
+                    ("Physical", "sparkle", r["physical"]), ("Health", "heart-outline", r["health"]),
+                    ("Career", "briefcase-outline", r["career"]), ("Relationship", "message-text-outline",
+                                                                     r["relationship"])]
+
+        def sec(title, icon, lines):
+            c = Card(spacing=dp(8))
+            c.add_widget(Row(Icon(icon, size=20, color=T.ACCENT, box=dp(26)),
+                             Txt(title, size=17, bold=True), height=dp(30)))
+            for line in lines:
+                c.add_widget(Txt("• " + line, size=14))
+            return c
+
+        def verdicts():
+            c = Card(spacing=dp(8))
+            c.add_widget(Txt("What the birth chart promises", size=17, bold=True))
+            c.add_widget(Txt("The same birth-chart test your question answers use.", size=12, color=T.FAINT))
+            for vd in r["verdicts"]:
+                c.add_widget(Txt(f"[b]{vd['title']}[/b]   [color={hexc(T.TONE[vd['tone']])}]{vd['band']}[/color]",
+                                 size=14, markup=True))
+                c.add_widget(Txt(vd["text"], size=12, color=T.MUTED))
+            return c
+
+        def sources():
+            box = Col(spacing=dp(4))
+            for src in r["sources"]:
+                box.add_widget(Txt(src, size=11, color=T.FAINT))
+            return box
+
+        self.add_in_steps([lambda t=t, i=i, ls=ls: sec(t, i, ls) for t, i, ls in sections if ls]
+                          + [verdicts, sources], first=2)
+
+    def show_doshas(self):
+        pr = self.person
+        self.run_bg("Dosha check", lambda: appcore.doshas_view(pr), self._render_doshas, root=True, key="doshas")
+
+    def _render_doshas(self, ds):
+        self.add(Txt("Each check says yes or no, why, and anything that softens it. A dosha is a pattern to "
+                     "work with, not a fixed fate.", size=13, color=T.MUTED))
+        for d in ds:
+            tone = "hard" if d["present"] and not d["cancel"] else "mixed" if d["present"] else "good"
+            c = self.add(Card(spacing=dp(6)))
+            c.add_widget(Txt(f"[b]{d['name']}[/b]   [color={hexc(T.TONE[tone])}]{d['status']}[/color]", size=16,
+                             markup=True))
+            c.add_widget(Txt(d["why"], size=13))
+            for x in d["cancel"]:
+                c.add_widget(Txt("Softened: " + x, size=13, color=T.TONE["good"]))
+            if d.get("note"):
+                c.add_widget(Txt(d["note"], size=12, color=T.MUTED))
+            c.add_widget(Txt(d["source"], size=11, color=T.FAINT))
+
+    def show_yogas(self):
+        pr = self.person
+        self.run_bg("Yogas in your chart", lambda: appcore.yogas_view(pr), self._render_yogas, root=True,
+                    key="yogas")
+
+    def _render_yogas(self, ys):
+        good = [y for y in ys if y["good"]]
+        bad = [y for y in ys if not y["good"]]
+        self.add(Txt(f"{len(good)} helpful and {len(bad)} difficult yogas found. Each shows what forms it, how "
+                     f"strong it is, when it switches on and what is cited to strengthen it.", size=13,
+                     color=T.MUTED))
+        area_name = {"career": "Career", "money_job": "Money from job", "business": "Business", "health": "Health",
+                     "family": "Family", "relationship": "Relationships", "property": "Property"}
+
+        def card(y):
+            tone = "good" if y["good"] else "hard"
+            st_tone = {"Strong": "good", "Medium": "mixed", "Weak": "hard", "Cancelled": "hard"}.get(y["strength"],
+                                                                                                    tone)
+            c = Card(spacing=dp(6), fill=T.TONE_SOFT[tone] if not y["good"] else None)
+            c.add_widget(Txt(f"[b]{y['name']}[/b]   [color={hexc(T.TONE[st_tone])}]{y['strength']}[/color]",
+                             size=16, markup=True))
+            c.add_widget(Txt("Formed by: " + y["formed_by"], size=13))
+            if y["effect"]:
+                c.add_widget(Txt(y["effect"], size=14))
+            if y["areas"]:
+                c.add_widget(Txt("Life areas: " + ", ".join(area_name.get(a, a) for a in y["areas"]), size=12,
+                                 color=T.ACCENT))
+            for n in y["notes"]:
+                if n:
+                    c.add_widget(Txt(n, size=12, color=T.MUTED))
+            if y["activation"]:
+                c.add_widget(Txt("When it switches on", size=14, bold=True))
+                for a in y["activation"]:
+                    c.add_widget(Txt("• " + a, size=12))
+            c.add_widget(Txt("How to strengthen it", size=14, bold=True))
+            for a in y["strengthen"]:
+                c.add_widget(Txt(a, size=12))
+            c.add_widget(Txt("Source: " + source_name(y["source"]) if y["source"].startswith("V") else
+                             "Source: " + y["source"], size=11, color=T.FAINT))
+            return c
+
+        self.add_in_steps([lambda y=y: card(y) for y in good + bad], first=2)
 
     def show_planets(self):
         self.header("Planet positions", root=True)
@@ -1142,7 +1452,7 @@ class AstroApp(App):
 
     def show_dasha(self):
         pr = self.person
-        self.run_bg("Dasha periods", lambda: appcore.dasha_view(pr), self._render_dasha, root=True)
+        self.run_bg("Dasha periods", lambda: appcore.dasha_view(pr), self._render_dasha, root=True, key="dasha")
 
     def _render_dasha(self, dv):
         self.add(Txt("Life runs through planet periods. The major period sets the theme and the sub-period "
@@ -1151,22 +1461,64 @@ class AstroApp(App):
         for r in dv["running"]:
             self._dasha_row(card, r)
         self.section("Sub-periods in this major period", "progress")
+        maha = dv["running"][0]["lord"]
         for r in dv["subs"] + [None] + dv["mahas"]:
             if r is None:
                 self.section("All major periods", "timeline")
                 continue
-            c = self.add(Card(orientation="horizontal", spacing=dp(12), padding=(dp(14), dp(10)),
-                              mode="inset" if r["current"] else "raised"))
-            c.add_widget(centered(Well(planet=r["lord"], size=38, mode="flat")))
+            lords = [maha, r["lord"]] if r["level"] == "Sub-period" else [r["lord"]]
+            self.add(Tile(r["lord"] + ("  · now" if r["current"] else ""),
+                          lambda lords=lords: self.go(lambda: self.show_period(lords)), planet=r["lord"],
+                          sub=f"{r['start']:%d %b %Y} – {r['end']:%d %b %Y}",
+                          icon_color=T.ACCENT))
+        self.add(Txt("Tap any period to see what it means for you, and its sub-periods.", size=12, color=T.FAINT))
+
+    def show_period(self, lords):
+        pr = self.person
+        name = " › ".join(lords)
+        self.run_bg(name, lambda: appcore.period_view(pr, list(lords)), lambda v: self._render_period(v, lords))
+
+    def _render_period(self, v, lords):
+        head = self.add(Card(orientation="horizontal", spacing=dp(12)))
+        head.add_widget(centered(Well(planet=lords[-1], size=54, glyph_size=28)))
+        c = Col(spacing=dp(2))
+        c.add_widget(Txt(f"{lords[-1]} {v['level'].lower()}" + ("  · now" if v["current"] else ""), size=18,
+                         bold=True, color=T.ACCENT if v["current"] else T.INK))
+        c.add_widget(Txt(f"{v['start']:%d %b %Y} – {v['end']:%d %b %Y}", size=13, color=T.MUTED))
+        if len(lords) > 1:
+            c.add_widget(Txt("Inside " + " › ".join(lords[:-1]), size=12, color=T.FAINT))
+        head.add_widget(c)
+        card = self.add(Card(spacing=dp(8)))
+        card.add_widget(Txt("What this period is about", size=15, bold=True))
+        card.add_widget(Txt(v["theme"], size=14))
+        for f in v["facts"]:
+            card.add_widget(Txt(appcore.report_facts_line(f), size=13, color=T.MUTED))
+        if v.get("teaching"):
+            card.add_widget(Txt("As taught: " + v["teaching"], size=13))
+        self.section("Life areas in this period", "sparkle")
+        areas = self.add(Card(spacing=dp(10)))
+        for a in v["areas"]:
+            row = Row(spacing=dp(10))
+            row.add_widget(centered(Well(icon=a["icon"], size=36, color=T.TONE[a["tone"]], mode="inset")))
             cc = Col(spacing=dp(2))
-            cc.add_widget(Txt(r["lord"] + ("  · now" if r["current"] else ""), size=14, bold=True,
-                              color=T.ACCENT if r["current"] else T.INK))
-            cc.add_widget(Txt(f"{r['start']:%d %b %Y} – {r['end']:%d %b %Y}", size=12, color=T.MUTED))
-            c.add_widget(centered(cc))
+            cc.add_widget(Txt(f"[b]{a['title']}[/b]   [color={hexc(T.TONE[a['tone']])}]{a['band']}[/color]",
+                              size=14, markup=True))
+            cc.add_widget(Txt("; ".join(a["reasons"]) + ".", size=12, color=T.MUTED))
+            row.add_widget(cc)
+            areas.add_widget(row)
+        self.add(Txt("These verdicts use the same test as the period check in your question answers, so the two "
+                     "agree. Day-to-day movement of the planets is shown separately on Today and the year cards.",
+                     size=12, color=T.FAINT))
+        if v["subs"]:
+            self.section("Sub-periods inside it" if len(lords) == 1 else "Sub-sub-periods inside it", "progress")
+            self.add_in_steps([lambda s=s: Tile(s["lord"] + ("  · now" if s["current"] else ""),
+                                                lambda s=s: self.go(lambda: self.show_period(list(lords) + [s["lord"]])),
+                                                planet=s["lord"], sub=f"{s['start']:%d %b %Y} – {s['end']:%d %b %Y}")
+                               for s in v["subs"]], first=3)
 
     def show_panchang(self):
         pr = self.person
-        self.run_bg("Panchang today", lambda: appcore.panchang_view(pr), self._render_panchang, root=True)
+        self.run_bg("Panchang today", lambda: appcore.panchang_view(pr), self._render_panchang, root=True, key="panchang")
 
     def _render_panchang(self, pc):
         self.add(Txt(f"{date.fromisoformat(pc['date']):%A, %d %B %Y} · {pc['place']}", size=13, color=T.MUTED))
@@ -1199,7 +1551,7 @@ class AstroApp(App):
 
     def show_numerology(self):
         pr = self.person
-        self.run_bg("Numerology", lambda: appcore.numerology_view(pr), self._render_numerology, root=True)
+        self.run_bg("Numerology", lambda: appcore.numerology_view(pr), self._render_numerology, root=True, key="numerology")
 
     def _render_numerology(self, nv):
         row = Row(height=dp(118), spacing=dp(12))
@@ -1241,8 +1593,9 @@ class AstroApp(App):
         c.add_widget(Txt(f"Astro {APP_VERSION}", size=20, bold=True))
         for t in ("Every answer comes from written rules: classical texts (BPHS, Phaladeepika, Prasna Marga) and "
                   "teaching notes kept in the app's rules files, each with its source.",
-                  "No AI is used and nothing goes on the internet. Birth details stay in memory only while the "
-                  "app is open.",
+                  "No AI is used. Birth details are kept only on this phone (People in the side menu), and are sent "
+                  "to the app's Google Sheet only when you tick the box on the birth details screen. Nothing else is "
+                  "sent.",
                   "Planet positions: Swiss Ephemeris (AGPL). Place names: GeoNames (CC BY 4.0). Icons: Material "
                   "Design Icons (Apache 2.0).",
                   "Readings are likelihoods from chart rules, not certainties."):

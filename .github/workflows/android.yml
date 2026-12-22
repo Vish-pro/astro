@@ -53,7 +53,7 @@ jobs:
           path: ~/.buildozer
           key: buildozer-${{ hashFiles('buildozer.spec') }}-v1
       - name: Version from run number
-        run: sed -i "s/^version = .*/version = 0.20.${{ github.run_number }}/" buildozer.spec
+        run: sed -i "s/^version = .*/version = 0.21.${{ github.run_number }}/" buildozer.spec
       - name: Sheet address from repository secret (left empty when the secret is not set)
         env:
           SHEET_URL: ${{ secrets.ASTRO_SHEET_URL }}
@@ -140,8 +140,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.20.${{ github.run_number }}
-          name: Astro 0.20.${{ github.run_number }}
+          tag_name: v0.21.${{ github.run_number }}
+          name: Astro 0.21.${{ github.run_number }}
           make_latest: true
           files: astro.apk
           body: |

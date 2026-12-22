@@ -132,7 +132,7 @@ def test_continue_with_typed_town(app):
 
 
 def test_side_menu_reaches_every_screen(app):
-    labels = [label for _, items in app.menu_items() for label, _, fn in items if fn is not None]
+    labels = [label for g, items in app.menu_items() if g != "People" for label, _, fn in items if fn is not None]
     for label in labels:
         app.open_drawer()
         assert app.drawer_open
@@ -250,4 +250,49 @@ def test_change_details_and_back_key(app):
     app.f_time.seg.choose("AM")  # 4:20 AM this time
     press(app, "Continue")
     assert app.person.time_hm == "04:20"
-    assert app.cache == {}  # old timeline cards are not reused for new details
+    # old timeline cards are not reused for new details: only the new home page is kept
+    assert all(k[:2] == ("page", "home") for k in app.cache), list(app.cache)
+
+
+def test_people_switch_keeps_the_page(app):
+    from jyotish import places as pl
+    import profiles
+    app.store.clear()
+    hit = pl.PlaceHit("Udupi", 13.34, 74.75, "Asia/Kolkata", "IN", "19", 0)
+    a = app.store.add(profiles.from_person("Test A", date(1992, 3, 14), "16:20", hit))
+    b = app.store.add(profiles.from_person("Test B", date(1985, 7, 1), "06:10", hit))
+    app.switch_person(a)
+    app.open_root(app.show_dasha)
+    assert title(app) == "Dasha periods"
+    before = page_text(app)
+    app.open_people()
+    assert app.people_sheet is not None
+    app.switch_person(b)
+    assert app.people_sheet is None and title(app) == "Dasha periods"
+    assert app.person.born == date(1985, 7, 1) and page_text(app) != before
+    assert [p.name for p in app.store.items][:2] == ["Test B", "Test A"]
+    app.edit_person(a)
+    assert app.f_name.text == "Test A" and app.editing == a.key
+    app.f_name.text = "Test A2"
+    app.submit_birth()
+    names = [p.name for p in app.store.items]
+    assert "Test A2" in names and "Test A" not in names and "Test B" in names
+
+
+def test_new_report_pages_render(app):
+    for fn, words in ((app.show_lagna_report, "Personality"), (app.show_doshas, "Manglik"),
+                      (app.show_yogas, "Formed by")):
+        app.open_root(fn)
+        t = page_text(app)
+        assert words in t and "went wrong" not in t, t[:400]
+    app.open_root(app.show_dasha)
+    tiles = [w for w in app.col.children[::-1] if type(w).__name__ == "Tile"]
+    tiles[0].action()
+    assert "Life areas in this period" in page_text(app)
+    sub = [w for w in app.col.children[::-1] if type(w).__name__ == "Tile"][0]
+    sub.action()
+    assert "Life areas in this period" in page_text(app) and " › " in title(app)
+    for code in ("D1", "D9", "D10"):
+        app.show_charts(code)
+        t = page_text(app)
+        assert "what it's used for" in t, code

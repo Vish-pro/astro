@@ -1,0 +1,180 @@
+# Lagna report, chart uses and yoga effects, written in the app's own words.
+# Sources are named per block; where a line is common teaching rather than a classical verse it says so.
+version: 1
+
+lagna_src: "Sign natures (movable, fixed, dual; fire, earth, air, water; the ruling planet) as in BPHS ch. 4, worded for the app"
+lagna:
+  Aries:
+    about: "A fire sign that starts things, ruled by Mars."
+    personality: "Direct, quick to act and quick to decide; likes to lead and to be first. Patience is the lesson."
+    physical: "Active build, quick movement, a sharp or striking face; energy shows on the outside."
+    health: "Runs hot and pushes hard, so rest, cooling food and steady sleep keep energy even."
+    career: "Does best where speed, courage and leading from the front count: own ventures, field roles, sport, defence, engineering."
+    relationship: "Warm and frank; wants a partner who keeps pace and gives room. Quick words are best followed by a pause."
+  Taurus:
+    about: "An earth sign that holds steady, ruled by Venus."
+    personality: "Calm, patient and loyal; builds slowly and keeps what is built. Comfort and beauty matter."
+    physical: "Steady, well-set build, pleasant voice and face; gains weight easily with age."
+    health: "Throat and neck want care; a regular walk and simple food keep the body light."
+    career: "Banking, finance, food, design, arts, property and anything that grows value over time."
+    relationship: "Devoted and steady; values security and small comforts. Can hold on to hurt, so talking early helps."
+  Gemini:
+    about: "An air sign that changes and connects, ruled by Mercury."
+    personality: "Curious, talkative and quick-witted; learns fast and enjoys many interests at once. Focus is the lesson."
+    physical: "Light, lively frame; expressive hands and eyes; looks younger than the years."
+    health: "Nerves and breathing want care; fewer screens at night and fresh air keep the mind calm."
+    career: "Writing, teaching, sales, media, trade, accounts and any work built on words and numbers."
+    relationship: "Wants a partner who is also a friend to talk with; variety keeps it alive."
+  Cancer:
+    about: "A water sign that starts things, ruled by the Moon."
+    personality: "Caring, sensitive and protective; home and family are the centre. Moods rise and fall with the people around."
+    physical: "Soft, rounded features and a gentle look; the body holds water easily."
+    health: "Digestion and chest want care; regular meals and calm evenings help most."
+    career: "Care work, food, hospitality, property, public service and roles that look after people."
+    relationship: "Deeply loyal and nurturing; needs emotional safety and gives it back many times over."
+  Leo:
+    about: "A fire sign that holds steady, ruled by the Sun."
+    personality: "Confident, generous and proud; wants to be respected and to do things in a grand way."
+    physical: "Upright posture, strong presence, broad chest or shoulders."
+    health: "Heart and back want care; steady exercise and not carrying every burden alone help."
+    career: "Leadership, government, management, politics, medicine and anything that puts them in charge."
+    relationship: "Warm and loyal; wants admiration and gives protection. Pride can get in the way of saying sorry."
+  Virgo:
+    about: "An earth sign that changes and refines, ruled by Mercury."
+    personality: "Careful, practical and detail-minded; likes to improve things and to be useful. Worry is the lesson."
+    physical: "Neat, slim or well-kept build; looks composed and tidy."
+    health: "Digestion wants care; plain food at fixed times and less worry keep it settled."
+    career: "Accounts, audit, analysis, health care, editing, research and any work that needs accuracy."
+    relationship: "Shows love through small acts of care; can be critical, so praise helps balance it."
+  Libra:
+    about: "An air sign that starts things, ruled by Venus."
+    personality: "Fair, charming and social; seeks balance and dislikes conflict. Deciding quickly is the lesson."
+    physical: "Graceful, well-proportioned features; good taste in dress."
+    health: "Lower back and kidneys want care; water, posture and balance in habits help."
+    career: "Law, trade, partnerships, design, fashion, diplomacy and client-facing work."
+    relationship: "Partnership is central; wants harmony and an equal. Saying what they need avoids quiet resentment."
+  Scorpio:
+    about: "A water sign that holds steady, ruled by Mars."
+    personality: "Intense, private and determined; sees beneath the surface and does not give up."
+    physical: "Strong, compact build and a penetrating gaze."
+    health: "Stress collects inside; regular release through exercise and sharing feelings helps."
+    career: "Research, investigation, medicine, finance, insurance, engineering and crisis work."
+    relationship: "Deeply loyal and all-or-nothing; trust is everything. Letting go of suspicion keeps it healthy."
+  Sagittarius:
+    about: "A fire sign that changes and explores, ruled by Jupiter."
+    personality: "Optimistic, frank and idealistic; loves learning, travel and big ideas. Follow-through is the lesson."
+    physical: "Tall or well-built, open face and lively movement; may fill out with age."
+    health: "Hips, thighs and liver want care; moderate food and regular movement help."
+    career: "Teaching, law, advising, religion, publishing, travel and work with a larger purpose."
+    relationship: "Wants freedom with a partner who shares their outlook; honesty matters more than routine."
+  Capricorn:
+    about: "An earth sign that starts things, ruled by Saturn."
+    personality: "Serious, ambitious and disciplined; works steadily towards long goals and matures early."
+    physical: "Lean or bony frame; looks older when young and younger when older."
+    health: "Knees, joints and skin want care; warmth, stretching and rest days help."
+    career: "Administration, government, engineering, management, mining, construction and long-term building."
+    relationship: "Committed and dependable; shows love through responsibility. Making time for warmth matters."
+  Aquarius:
+    about: "An air sign that holds steady, ruled by Saturn."
+    personality: "Independent, thoughtful and humane; thinks for the group and likes new ideas."
+    physical: "Tall or distinctive look; a friendly but slightly reserved manner."
+    health: "Circulation and calves want care; regular walks and enough water help."
+    career: "Technology, science, social work, networks, research and work for large groups."
+    relationship: "Needs friendship and space within love; respects a partner's freedom and wants the same."
+  Pisces:
+    about: "A water sign that changes and flows, ruled by Jupiter."
+    personality: "Gentle, imaginative and kind; feels deeply and gives freely. Firm limits are the lesson."
+    physical: "Soft features, dreamy eyes and a gentle manner."
+    health: "Feet and sleep want care; regular rest and fewer late nights keep energy up."
+    career: "Arts, music, healing, care work, spiritual work, the sea, and research."
+    relationship: "Romantic and devoted; gives a great deal and needs the same care back."
+
+lord_src: "Lagna lord in each house: BPHS ch. 24 (bhavesha phala), in the app's own words"
+lord_in:
+  1: "Your energy stays with yourself: self-made, independent, and you shape your own path."
+  2: "Your energy goes into family, money and speech; earning and saving shape who you are."
+  3: "Your energy goes into effort, skills and courage; you grow by trying and by your own hand."
+  4: "Your energy goes into home, mother, comfort and property; a settled base matters."
+  5: "Your energy goes into learning, ideas and children; you are guided by intelligence."
+  6: "Your energy goes into work, service and solving problems; you outlast rivals by persistence."
+  7: "Your energy goes into partners and clients; life is shaped through others."
+  8: "Your energy goes into research and change; life has turning points that make you stronger."
+  9: "Your energy goes into learning, teachers and good fortune; you are guided by principles."
+  10: "Your energy goes into career and reputation; work is a big part of who you are."
+  11: "Your energy goes into gains, friends and networks; goals tend to be reached."
+  12: "Your energy goes into distant places, spending and inner life; growth can come away from home."
+
+first_src: "Planets in the 1st house: Phaladeepika ch. 8, in the app's own words"
+in_first:
+  Sun: "Adds confidence, pride and a need to lead; a strong sense of self."
+  Moon: "Adds warmth, sensitivity and changing moods; people find you approachable."
+  Mars: "Adds drive, courage and a short fuse; quick to act."
+  Mercury: "Adds wit, a youthful manner and a quick, talkative mind."
+  Jupiter: "Adds wisdom, generosity and a respected, well-meaning manner."
+  Venus: "Adds charm, good looks and a love of beauty and comfort."
+  Saturn: "Adds seriousness, patience and a slow, steady path; early life asks for effort."
+  Rahu: "Adds ambition, restlessness and an unusual way of being seen."
+  Ketu: "Adds detachment, an inward turn and an interest in deeper questions."
+
+aspect_src: "Full aspects on the 1st house (7th; Mars 4, 8; Jupiter 5, 9; Saturn 3, 10), BPHS ch. 26"
+aspect_on_first:
+  Sun: "brings pride and a need for recognition"
+  Moon: "brings feeling and care for others"
+  Mars: "brings drive and a quick temper"
+  Mercury: "brings a quick, chatty mind"
+  Jupiter: "protects and brings good judgement"
+  Venus: "brings charm and a love of comfort"
+  Saturn: "brings responsibility and delays that teach patience"
+  Rahu: "stirs restless wants"
+  Ketu: "brings detachment"
+
+vargas_src: "Uses of the divisional charts: BPHS ch. 6 (shodashavarga), in the app's own words"
+vargas:
+  D1: {use: "The birth chart itself: body, nature and the whole life. Every other chart is read with it.", house: 1}
+  D2: {use: "Hora: money and the ability to keep it. Planets in the Sun's half give earned, effortful money; in the Moon's half, steadier, comfortable money.", house: 2}
+  D3: {use: "Drekkana: brothers, sisters and your own courage and effort.", house: 3}
+  D4: {use: "Chaturthamsha: home, property, vehicles and fixed assets, and good fortune in them.", house: 4}
+  D7: {use: "Saptamsha: children and the line that follows you.", house: 5}
+  D9: {use: "Navamsha: marriage and partner, and the inner strength of every planet. A planet strong here gives fuller results.", house: 7}
+  D10: {use: "Dashamsha: career, status and the work you do in the world.", house: 10}
+  D12: {use: "Dwadashamsha: parents and what you inherit from them.", house: 4}
+  D16: {use: "Shodashamsha: comforts, conveyances and happiness from them.", house: 4}
+  D20: {use: "Vimshamsha: spiritual practice and devotion.", house: 9}
+  D24: {use: "Chaturvimshamsha: learning, education and knowledge.", house: 4}
+  D27: {use: "Bhamsha: physical and inner strengths and weaknesses.", house: 1}
+  D30: {use: "Trimshamsha: troubles and setbacks, and how they are met.", house: 6}
+  D40: {use: "Khavedamsha: auspicious and inauspicious effects through the mother's line.", house: 4}
+  D45: {use: "Akshavedamsha: general character, through the father's line.", house: 9}
+  D60: {use: "Shashtiamsha: the deepest layer of past karma; needs an exact birth time.", house: 1}
+
+yoga_src_note: "Effects worded for the app from the named classical source of each yoga; no claims beyond the life areas listed."
+yogas:
+  Ruchaka: {areas: [career, health], good: true, effect: "Courage, energy and leadership; success in work that needs strength or command."}
+  Bhadra: {areas: [career, money_job, business], good: true, effect: "Sharp mind, good speech and skill with trade, numbers and learning."}
+  Hamsa: {areas: [career, family], good: true, effect: "Good judgement and respect; a guiding, teaching role and a decent, steady life."}
+  Malavya: {areas: [relationship, property], good: true, effect: "Comfort, taste and a pleasant home and married life; vehicles and good things come."}
+  Sasa: {areas: [career, property], good: true, effect: "Authority through hard work; leads people or large projects, rises slowly but surely."}
+  Gajakesari: {areas: [career, family, money_job], good: true, effect: "Respect, sound advice from good people, and protection in difficult times."}
+  Budha-Aditya: {areas: [career], good: true, effect: "Intelligence and clear thinking, useful in study, accounts and administration."}
+  Chandra-Mangala: {areas: [money_job, business], good: true, effect: "Earning through effort and enterprise; emotions and drive work together."}
+  Sunapha: {areas: [money_job, family], good: true, effect: "Self-earned wealth and a good name built by your own effort."}
+  Anapha: {areas: [health, family], good: true, effect: "A pleasant manner and good health; comforts that last."}
+  Durudhara: {areas: [money_job, family], good: true, effect: "Support from both sides: comforts, helpers and steady means."}
+  Kemadruma: {areas: [family, money_job], good: false, effect: "Times of feeling alone or without support; effort and good company remove it."}
+  Vasi: {areas: [career], good: true, effect: "Skill and good conduct bring recognition."}
+  Vesi: {areas: [career], good: true, effect: "Balanced, truthful nature; steady progress."}
+  Ubhayachari: {areas: [career, money_job], good: true, effect: "Well supported in work and able to influence others."}
+  Adhi: {areas: [career, family], good: true, effect: "Leadership and comfort; helpers and rivals both lose their sting."}
+  Shakata: {areas: [money_job], good: false, effect: "Fortune that rises and falls like a cart wheel; steady saving evens it out."}
+  Yogakaraka: {areas: [career, money_job], good: true, effect: "One planet that rules both a pillar house and a fortune house; its periods lift several areas."}
+  Raja: {areas: [career, money_job], good: true, effect: "Rise in status and authority when the planets involved run their periods."}
+  Dhana: {areas: [money_job, business], good: true, effect: "Wealth through the matters of the houses involved."}
+  Parivartana: {areas: [], good: true, effect: "Two planets swap signs, so each strengthens the other's house."}
+  Vipareeta: {areas: [career, health], good: true, effect: "Gains after difficulty; trouble for rivals turns into your benefit."}
+  Neecha-bhanga: {areas: [career], good: true, effect: "A weak planet that is lifted: a slow start, then real strength."}
+  Daridra: {areas: [money_job, business], good: false, effect: "Money comes but does not stay easily; the cited remedies help."}
+  Guru-Chandal: {areas: [career, family], good: false, effect: "Wisdom and rebellion pull against each other; luck often opens away from home."}
+  Kaal-Sarp: {areas: [career, health, relationship], good: false, effect: "Life moves in phases between the nodes; the cited checks decide how much shows."}
+
+maturity_src: "Planet maturity ages as commonly taught (not a BPHS verse); node ages from the teaching videos"
+maturity: {Jupiter: 16, Sun: 22, Moon: 24, Venus: 25, Mars: 28, Mercury: 32, Saturn: 36, Rahu: 42, Ketu: 48}

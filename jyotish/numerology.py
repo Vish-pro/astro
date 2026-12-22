@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -26,12 +27,17 @@ def numbers(d: date) -> dict:
             "repeated": [n for n, c in counts.items() if c > 1]}
 
 
+@lru_cache(maxsize=1)
+def _rules() -> dict:
+    return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8"))
+
+
 def lucky_ages(mulank: int, upto: int = 70) -> list[int]:
     return [a for a in range(1, upto + 1) if reduce(a) == mulank and a >= 10]
 
 
 def reading(d: date, name: str | None = None, today: date | None = None) -> dict:
-    R = yaml.safe_load(RULES_PATH.read_text(encoding="utf-8"))
+    R = _rules()
     n = numbers(d)
     today = today or date.today()
     age = today.year - d.year - ((today.month, today.day) < (d.month, d.day))
@@ -47,7 +53,7 @@ def reading(d: date, name: str | None = None, today: date | None = None) -> dict
         if m.get("compatible"):
             lines.append("Get on best with mulank " + ", ".join(map(str, m["compatible"])) + ".")
     else:
-        lines.append(f"Traits for mulank {n['mulank']} are not yet in the rules.")
+        pass  # traits for this mulank are not in the rules yet, so nothing is said
     if ages:
         yrs = [f"age {a} (from {d.replace(year=d.year + a):%b %Y})" for a in ages]
         lines.append("Milestone years for big decisions: " + ", ".join(yrs) + ".")
@@ -55,7 +61,7 @@ def reading(d: date, name: str | None = None, today: date | None = None) -> dict
         lines.append("A zero in the birth date: success comes, but tends to come later in life.")
     grid = "\n".join("  " + " ".join(str(x) * n["counts"][x] or "-" for x in row) for row in LOSHU)
     full_planes = [k for k, v in R.get("planes", {}).items() if all(n["counts"][c] for c in v["cells"])]
-    lines += ["Lo Shu grid (his method: date digits without zeros, plus mulank and bhagyank):", grid,
+    lines += ["Lo Shu grid (as taught in the videos: date digits without zeros, plus mulank and bhagyank):", grid,
               "Missing numbers: " + (", ".join(map(str, n["missing"])) or "none") + "; repeated: "
               + (", ".join(map(str, n["repeated"])) or "none") + ".",
               "Complete planes: " + (", ".join(f"{k} ({R['planes'][k]['text']})" for k in full_planes) or "none") + "."]
@@ -133,7 +139,7 @@ def name_options(words: list[str], n: dict, R: dict, limit: int = 3) -> list[str
 def name_reading(name: str, n: dict, R: dict) -> dict:
     words = _clean(name, R)
     c = check_name(words, n, R)
-    lines = [f"Name number (Chaldean, his method): full name {c['compound']} -> {c['full']}, first name "
+    lines = [f"Name number (Chaldean, as taught in the videos): full name {c['compound']} -> {c['full']}, first name "
              f"{c['first_compound']} -> {c['first']}. With the mulank it is a {c['with_mulank']}; "
              f"with the bhagyank a {c['with_bhagyank']}."]
     if c["issues"] or not c["best_total"]:

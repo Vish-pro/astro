@@ -9,6 +9,7 @@ into a band: favourable / mixed / unfavourable. Every sentence comes from a temp
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -30,7 +31,9 @@ def _o(n: int) -> str:
     return ORD.get(n, f"{n}th")
 
 
+@lru_cache(maxsize=1)
 def rules() -> dict:
+    """Parsed once; callers must not change it."""
     return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8"))
 
 
@@ -198,7 +201,9 @@ GOOD_MOON = (1, 3, 6, 7, 10, 11)   # Moon's good transit houses from the natal M
 BAD_MOON = (4, 8, 12)
 
 
+@lru_cache(maxsize=1)
 def tree() -> dict:
+    """Parsed once; callers must not change it."""
     return yaml.safe_load(TREE_PATH.read_text(encoding="utf-8"))
 
 

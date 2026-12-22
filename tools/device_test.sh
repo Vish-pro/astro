@@ -116,6 +116,14 @@ shot H_back_goes_home; log "H_back_goes_home taken"
 tapdp 34 32 4
 tapdp 165 792 8
 shot I_birth_chart; log "I_birth_chart taken"
+log "double tap: open the menu, then two quick taps on Ask a question"
+tapdp 34 32 3
+X=$(awk -v d="$D" 'BEGIN{printf "%d", 165*d/160}'); Y=$(awk -v d="$D" 'BEGIN{printf "%d", 254*d/160}')
+adb shell "input tap $X $Y; input tap $X $Y; input tap $X $Y"
+sleep 5
+shot J_after_double_tap; log "J_after_double_tap taken"
+echo "--- double tap result (one page should open, repeats ignored) ---"
+adb logcat -d | grep -E "\[Astro" | tail -n 10
 echo "--- app steps (Kivy log file) ---"
 adb shell run-as "$PKG" sh -c 'cat files/app/.kivy/logs/*.txt' 2>&1 | grep -E "\[Astro|Error|Traceback" | tail -n 60
 echo "--- app steps (logcat) ---"
