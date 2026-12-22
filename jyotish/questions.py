@@ -364,8 +364,7 @@ def answer(chart, question: str | None = None, asked_at: datetime | None = None,
         band = "unfavourable"
     else:
         band = "mixed"
-    say = leaf["y"] if band == "favourable" else leaf["n"] if band == "unfavourable" else \
-        "Signs are mixed: it can go either way, and effort and the right timing decide it"
+    say = leaf["y"] if band == "favourable" else leaf["n"] if band == "unfavourable" else _mixed_say(parts)
     if event:
         window = f"around {event.astimezone(tz):%d %b %Y}"
     elif win:
@@ -390,6 +389,22 @@ def answer(chart, question: str | None = None, asked_at: datetime | None = None,
     return {"question": asked, "topic": leaf["id"], "category": leaf["cat"], "sub": leaf["sub"], "band": band,
             "score": total, "window": window, "kind": leaf["kind"],
             "checks": {k: {"score": v[0], "text": v[1]} for k, v in parts.items()}, "text": "\n".join(lines)}
+
+
+CHECK_WORDS = {"promise": "your birth chart", "kp": "the sub-lord check", "dasha": "the period you are running",
+               "transit": "the planets' current movement", "prashna": "the moment you asked"}
+
+
+def _mixed_say(parts: dict) -> str:
+    """A mixed verdict in plain words: what supports it and what holds it back."""
+    best = max(parts, key=lambda k: parts[k][0])
+    worst = min(parts, key=lambda k: parts[k][0])
+    if parts[best][0] > 0 and parts[worst][0] < 0:
+        return (f"It can go either way: {CHECK_WORDS[best]} supports it, but {CHECK_WORDS[worst]} "
+                f"holds it back, so effort and timing decide")
+    if parts[best][0] > 0:
+        return f"It can go either way: {CHECK_WORDS[best]} supports it, but the other signs are weak"
+    return "It can go either way: nothing strongly blocks it, but nothing pushes it either"
 
 
 def menu_text(T: dict | None = None) -> str:

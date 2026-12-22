@@ -477,7 +477,7 @@ def _area_reading(placements: dict[str, dict], moved: str | None) -> list[dict]:
             e = _scene_entry(p, pl["from_moon"])
             good = e["good"] if e else pl["gochar"] == "good"
             w = WEIGHT.get(p, 1)
-            score += w if good else -w
+            score += 0 if good == "mixed" else w if good else -w
             what = e["scenes"][0] if e else _gochar_text(pl["from_moon"], good)
             lines.append({"planet": p, "good": good,
                           "text": f"{p} in your {_o(pl['from_moon'])}: {what}",
@@ -535,16 +535,22 @@ def transit_cards(person: Person, start: date, end: date, big_only: bool = False
                  "until": _d(pl["in_sign_until"]), "moved": p == moved}
                 for p, pl in pls.items()]
         together = [x.replace(" with ", " and ") + " share a sign" for x in r["transit_conjunctions"]]
+        start_view = []
+        if not moved:
+            # The opening card has no single mover: say what the slow planets are doing now.
+            for p in ("Saturn", "Jupiter", "Rahu"):
+                if p in pls and (se := _scene_entry(p, pls[p]["from_moon"])):
+                    start_view.append(f"{p} in your {_o(pls[p]['from_moon'])}: {se['scenes'][0]}")
         cards.append({
             "start": sd, "end": ed, "days": r["days"], "moved": moved, "from": frm, "to": to, "retro": retro,
             "house": pls[moved]["from_moon"] if moved in pls else None,
             "area": HOUSE_MEANING.get(pls[moved]["from_moon"], "") if moved in pls else "",
-            "expect": list(entry["scenes"]) if entry else [],
+            "expect": list(entry["scenes"]) if entry else start_view,
             "care": (entry or {}).get("care"), "note": (entry or {}).get("note"),
             "good": (entry or {}).get("good"), "src": (entry or {}).get("src", ""),
             "grid": grid, "areas": _area_reading(pls, moved), "together": together,
             "inside": events, "dasha": r["dasha"]})
-    if len(cards) > 1 and cards[0]["moved"] is None and cards[0]["days"] < 1:
+    if len(cards) > 1 and cards[0]["moved"] is None and (cards[1]["start"] - cards[0]["start"]).days <= 1:
         # A planet changes sign within a day of the start: no need for a near-empty first card.
         cards[1]["start"] = cards[0]["start"]
         cards[1]["days"] = round(cards[1]["days"] + cards[0]["days"], 1)

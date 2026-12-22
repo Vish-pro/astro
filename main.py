@@ -33,7 +33,7 @@ from ui.chart import ChartView
 from ui.widgets import (Bar, Card, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
                         Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.18"
+APP_VERSION = "0.19"
 TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
               "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
               "education": "report", "travel": "airplane", "legal": "shield", "family": "home",
@@ -225,6 +225,7 @@ class AstroApp(App):
         return w
 
     def header(self, title, root=False, sub=None):
+        self.gen = getattr(self, "gen", 0) + 1   # pages drawn in steps stop when a new page opens
         self.col.clear_widgets()
         self.to_top()
         self.bar_title.text = title
@@ -846,8 +847,28 @@ class AstroApp(App):
                          size=12, color=T.FAINT))
         self.add(chips([info_chip("Supportive", T.TONE["good"]), info_chip("Mixed", T.TONE["mixed"]),
                         info_chip("Needs care", T.TONE["hard"])]))
-        for i, c in enumerate(cards):
-            self.add(self._transit_card(c, i, len(cards)))
+        self.add_in_steps([lambda i=i, c=c: self._transit_card(c, i, len(cards)) for i, c in enumerate(cards)])
+
+    def add_in_steps(self, makers, first=2):
+        """Draw the first few widgets now and the rest one per frame, so the screen stays responsive."""
+        for mk in makers[:first]:
+            self.add(mk())
+        if self.sync:
+            for mk in makers[first:]:
+                self.add(mk())
+            return
+        gen, rest = self.gen, list(makers[first:])
+
+        def step(*_):
+            if gen != self.gen or not rest:
+                return
+            self.add(rest.pop(0)())
+            if rest:
+                Clock.schedule_once(step, 0)
+            else:
+                Logger.info("Astro: all cards drawn")
+
+        Clock.schedule_once(step, 0)
 
     def _transit_card(self, c, i, n):
         card = Card(spacing=dp(12), padding=(dp(16), dp(16)))

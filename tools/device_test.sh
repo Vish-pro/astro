@@ -7,6 +7,9 @@ APK=${1:-astro.apk}
 PKG=io.github.vishpro.astro
 OUT=device-shots
 mkdir -p "$OUT"
+# Never let one adb call hang the whole job (an offline device makes adb wait forever).
+adb() { if [ "${1:-}" = install ]; then timeout 180 command adb "$@"; else timeout 40 command adb "$@" </dev/null; fi; }
+log() { echo "[$(date +%H:%M:%S)] $*"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 kb_shown() { adb shell dumpsys input_method | grep -qE "mInputShown=true|mIsInputViewShown=true"; }
 pylog() { adb logcat -d -s python:I | tail -n "${1:-30}"; }
@@ -86,26 +89,30 @@ tapdp 75.3 429; adb shell input text "4"; hide_kb
 tapdp 189.9 429; adb shell input text "20"; hide_kb
 tapdp 346.3 429
 tapdp 205.5 546; adb shell input text "Udupi"; hide_kb
-shot B_birth_filled
+shot B_birth_filled; log "B_birth_filled taken"
 tapdp 205.5 683 3
-for i in $(seq 1 40); do adb logcat -d -s python:I | grep -q "Astro: 'Today' ready" && break; sleep 2; done
+for i in $(seq 1 40); do adb logcat -d | grep -q "Astro: 'Today' ready" && break; sleep 2; done
+log "home ready after about $((i * 2)) s"
 sleep 4
-shot C_home
-tapdp 34 32 4
-shot D_side_menu
+shot C_home; log "C_home taken"
+tapdp 34 32 1.5
+shot D_side_menu; log "D_side_menu taken"
 tapdp 165 491 3
-for i in $(seq 1 60); do adb logcat -d -s python:I | grep -q "card by card' ready" && break; sleep 2; done
+for i in $(seq 1 60); do adb logcat -d | grep -q "card by card' ready" && break; sleep 2; done
+log "year page ready after about $((i * 2)) s"
+for i in $(seq 1 30); do adb logcat -d | grep -q "Astro: all cards drawn" && break; sleep 2; done
+log "all cards drawn after about $((i * 2)) more s"
 sleep 4
-shot E_year_cards_top
+shot E_year_cards_top; log "E_year_cards_top taken"
 adb shell input swipe 540 1900 540 700 600; sleep 3
 shot F_year_cards_scrolled
 adb shell input swipe 540 1900 540 700 600; sleep 3
 shot G_year_cards_more
 adb shell input keyevent 4; sleep 4
-shot H_back_goes_home
+shot H_back_goes_home; log "H_back_goes_home taken"
 tapdp 34 32 4
 tapdp 165 792 8
-shot I_birth_chart
+shot I_birth_chart; log "I_birth_chart taken"
 echo "--- app steps (Kivy log file) ---"
 adb shell run-as "$PKG" sh -c 'cat files/app/.kivy/logs/*.txt' 2>&1 | grep -E "Astro:|Error|Traceback" | tail -n 60
 echo "--- app steps (logcat) ---"

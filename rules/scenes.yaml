@@ -78,21 +78,44 @@ planets:
     11: {good: true, src: CL, scenes: ["Gains from old contacts"]}
     12: {good: mixed, src: CL, scenes: ["Spiritual retreats; spending on travel"]}
   Sun:
+    1:  {good: false, src: CL, scenes: ["You feel tired and short-tempered; rest more than usual", "Travel or running around that wears you out"], care: "Keep heat, sun and anger in check"}
     2:  {good: false, notable: true, src: "V49 47:39", scenes: ["A family money decision, or your advice is asked on one", "Time for an eye check-up"]}
     3:  {good: true, src: CL, scenes: ["Confidence and quick wins"]}
     4:  {good: false, notable: true, src: "V49 47:56", scenes: ["Spending on the car or a home machine; it may sit at the service centre for days"]}
+    5:  {good: false, src: CL, scenes: ["Your mind feels restless; plans need a second look", "Worry about children or studies"], care: "Avoid snap decisions and speculation"}
     6:  {good: true, src: CL, scenes: ["Win against rivals"]}
+    7:  {good: false, src: CL, scenes: ["Friction or ego clashes with your partner or a business associate", "A trip that tires you; stomach needs care"], care: "Let small arguments go"}
+    8:  {good: false, src: CL, scenes: ["A dip in energy or a minor fever", "Unexpected costs or a tense dealing with an official"], care: "Keep health check-ups and papers in order"}
+    9:  {good: false, src: CL, scenes: ["Disagreement with father, a teacher or a senior", "Plans with elders or long trips get delayed"], care: "Be patient with elders"}
     10: {good: true, notable: true, src: CL, scenes: ["Recognition from seniors; good time to ask"]}
     11: {good: true, notable: true, src: CL, scenes: ["Gains and support from people in power"]}
     12: {good: false, src: CL, scenes: ["Low energy; expenses"]}
   Venus:
     1:  {good: true, notable: true, src: "V49 46:49", scenes: ["You want a new look: wardrobe, hair or style change", "Proposals or relationship talk for singles"]}
+    2:  {good: true, src: CL, scenes: ["Good food, family get-togethers and small gifts", "Money comes in more easily; a purchase for the home"]}
+    3:  {good: true, src: CL, scenes: ["Friends and siblings bring good news", "Short pleasant trips; your words win people over"]}
     4:  {good: true, notable: true, src: "V49 47:56", scenes: ["Spending on the vehicle or a home appliance"]}
     5:  {good: true, notable: true, src: "V49 48:46", scenes: ["A message from an old love may come; reply thoughtfully", "Romance and creative ideas"]}
-    10: {good: false, notable: true, src: "V49 44:37", scenes: ["Praise at office; your name comes up for a new role", "A female colleague or friend speaks up for you"]}
+    6:  {good: false, src: CL, scenes: ["Small disputes with women colleagues or relatives", "Minor health trouble from rich food or late nights"], care: "Watch diet and spending on comforts"}
+    7:  {good: false, src: CL, scenes: ["Misunderstanding with your partner; don't push", "Social plans fall through or cost more than planned"], care: "Talk calmly; avoid jealousy"}
+    8:  {good: true, src: CL, scenes: ["Comforts and small gains arrive unexpectedly", "A gift, bonus or help from your partner's side"]}
+    9:  {good: true, src: CL, scenes: ["Luck helps; a pleasant family function or temple visit", "New clothes, jewellery or a gift"]}
+    10: {good: true, notable: true, src: "V49 44:37", scenes: ["Praise at office; your name comes up for a new role", "A female colleague or friend speaks up for you"]}
     11: {good: true, notable: true, src: CL, scenes: ["Gains through women, art or luxury items"]}
+    12: {good: true, src: CL, scenes: ["Spending on comfort, travel or a luxury item feels worth it", "Good sleep and rest; a holiday mood"]}
   Mercury:
+    1:  {good: false, src: CL, scenes: ["Words come out wrong; a message is misread", "Running around on small tasks"], care: "Re-read before you send"}
+    2:  {good: true, src: CL, scenes: ["Money through talks, trading or paperwork", "Good time to settle accounts and family money"]}
+    3:  {good: false, src: CL, scenes: ["Mix-ups in messages, forms or short trips", "A sibling or neighbour needs your help"], care: "Double-check documents"}
     4:  {good: true, notable: true, src: "V49 52:03", scenes: ["Memory and focus peak; hard topics become easy", "Good results for exams and study"]}
+    5:  {good: false, src: CL, scenes: ["Arguments with children or over plans", "Concentration slips; studies need more effort"], care: "Keep plans simple"}
+    6:  {good: true, src: CL, scenes: ["You handle rivals and paperwork well", "A pending issue or dispute gets settled"]}
+    7:  {good: false, src: CL, scenes: ["Disagreement with your partner over details", "A deal or contract needs a second reading"], care: "Read the fine print"}
+    8:  {good: true, src: CL, scenes: ["Unexpected gains from research or old dealings", "Good news about children or a document clears"]}
+    9:  {good: false, src: CL, scenes: ["Delays in plans with elders, teachers or travel", "Doubts about advice you were given"], care: "Verify before you act"}
+    10: {good: true, src: CL, scenes: ["Work moves fast; your ideas get noticed", "Good time for paperwork, sales and deals"]}
+    11: {good: true, src: CL, scenes: ["Gains through friends, networking and messages", "Good news by phone or mail"]}
+    12: {good: false, src: CL, scenes: ["Small losses or extra spending on gadgets or travel", "Sleep is light; the mind keeps racing"], care: "Avoid lending money or signing in a hurry"}
 retro:
   Mercury:
     src: "V49 45:36, 49:23, 43:40"

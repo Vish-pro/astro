@@ -138,3 +138,21 @@ def test_transit_cards_cover_every_area():
 def test_plain_reason():
     head, tech = appcore.plain("Sun in Sagittarius (6 from Moon, 6 from Lagna) supports the upper hand over rivals")
     assert head == "Supports the upper hand over rivals" and tech == "Sun in Sagittarius, 6th from your Moon"
+
+
+def test_every_year_card_says_what_to_expect():
+    hits, _ = appcore.find_places("Udupi")
+    p = appcore.make_person(date(1992, 3, 14), "16:20", hits[0])
+    for big in (False, True):
+        cards = appcore.transit_cards(p, date(2027, 1, 1), date(2028, 1, 1), big_only=big)
+        assert all(c["expect"] for c in cards), [(c["moved"], c["house"]) for c in cards if not c["expect"]]
+        assert (cards[1]["start"] - cards[0]["start"]).days > 1 or cards[0]["moved"]
+
+
+def test_mixed_answers_give_their_reason():
+    hits, _ = appcore.find_places("Udupi")
+    p = appcore.make_person(date(1992, 3, 14), "16:20", hits[0])
+    says = [appcore.ask_view(p, q["id"])["say"] for cat, _ in appcore.categories()
+            for sub, _ in appcore.subtopics(cat) for q in appcore.question_list(cat, sub)]
+    assert not any("Signs are mixed" in s for s in says)
+    assert all(s.strip() for s in says)
