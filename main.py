@@ -70,6 +70,16 @@ def centered(w):
     return box
 
 
+class Root(FloatLayout):
+    """The app's top layer. Logs where each tap lands and whether something took it."""
+
+    def on_touch_down(self, touch):
+        took = super().on_touch_down(touch)
+        Logger.info(f"Astro: tap at ({touch.x:.0f}, {touch.y:.0f}) of {self.width:.0f}x{self.height:.0f}, "
+                    f"handled={bool(took)}")
+        return took
+
+
 class Scrim(ButtonBehavior, Widget):
     """The dimmed layer behind the side menu. It only catches taps while the menu is open."""
     active = False
@@ -183,7 +193,7 @@ class AstroApp(App):
         self.recent: list[dict] = []
         self.stack: list = []
         self.cache: dict = {}
-        self.root_widget = FloatLayout()
+        self.root_widget = Root()
         main = BoxLayout(orientation="vertical")
         self.bar = BoxLayout(size_hint_y=None, height=dp(64), padding=(dp(12), dp(8)), spacing=dp(10))
         self.bar_btn = IconTap("menu", self.bar_press, size=28)

@@ -106,8 +106,10 @@ shot H_back_goes_home
 tapdp 34 32 4
 tapdp 165 792 8
 shot I_birth_chart
-echo "--- app steps ---"
-adb logcat -d -s python:I | grep "Astro:" | sed -E 's/.*python  : //' | tail -n 30
+echo "--- app steps (Kivy log file) ---"
+adb shell run-as "$PKG" sh -c 'cat files/app/.kivy/logs/*.txt' 2>&1 | grep -E "Astro:|Error|Traceback" | tail -n 60
+echo "--- app steps (logcat) ---"
+adb logcat -d | grep "Astro:" | tail -n 30
 echo "--- python errors during the tour ---"
 adb logcat -d -s python:I | grep -iE "traceback|error" | grep -v "copying logo" | tail -n 20 || true
 adb shell pidof "$PKG" >/dev/null && echo "app still running after the tour" || echo "WARN: app not running after the tour"
