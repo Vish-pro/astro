@@ -47,6 +47,9 @@ $PY cli.py journal-template --profile me --days 31 --out journal.csv
 $PY cli.py journal-compare --journal journal.csv
 $PY cli.py reading --profile me --format text   # house-by-house reading (teaching method + classical)
 $PY cli.py compare --profile me               # values to check against other software
+$PY cli.py personality --profile me --format text   # Mulank x Moon sign x lagna personality
+$PY cli.py personality --mulank 3 --moon Leo --lagna Virgo --format text   # any mix, no chart needed
+$PY cli.py personality-matrix --out personality_matrix.csv   # all 1,296 mixes for review
 $PY -m pytest -q tests
 ```
 

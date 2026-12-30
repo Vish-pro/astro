@@ -1,0 +1,346 @@
+# Personality matrix: Mulank x Moon sign x lagna (rising sign). Own words.
+# Nothing here is a hand-written entry for one of the 1,296 mixes. Each mix is built at run time from:
+#   1. base atoms for each factor (9 mulank, 12 Moon signs, 12 lagnas), tagged by angle and by trait axis;
+#   2. pair rules (ruling planets, numbers, elements, Moon's house from lagna);
+#   3. the combiner in jyotish/personality.py, which ranks, merges agreements and turns clashes into blends.
+# Where an atom repeats a line the app already shows elsewhere it points to it with `ref`, so the
+# lagna report, the numerology page and the Moon chart can never say something different.
+version: 1
+
+sources:
+  LAG: "Lagna report (rules/report.yaml, sign natures BPHS ch. 4)"
+  N1: "Mulank 1 video (Ss7WKnlENuA, 29 Jan 2022)"
+  N2: "Mulank 2 video (hbAsH7rr-R8, 31 Jan 2022)"
+  N3: "Mulank 3 video (MDCQSdIghSk, 2 Feb 2022)"
+  CN: "Common numerology practice; not yet checked against his mulank 4-9 videos"
+  BJ17: "Moon in each sign, Brihat Jataka ch. 17, worded for the app"
+  V33: "Moon chart teaching (TM_MOON_CHART, V33)"
+  APP: "The app's own wording of the sign or planet nature"
+  BPHS3: "Natural friendship of planets, BPHS ch. 3"
+  NUMREL: "Number friendship table (rules/numerology.yaml relations; OG1 10:29-11:22)"
+  HOUSES: "Moon's house from the lagna: kendra, trikona, 3-11, 2-12 and 6-8 relations as used classically"
+  ELEM: "Sign elements (fire, earth, air, water), BPHS ch. 4"
+
+# Which part of the person each factor speaks for (used in blend lines), and its home angle: a
+# factor's line in its home angle stays even when another factor holds the opposite pole, because the
+# angle itself says which part of the person it describes; the blend line then joins the two sides.
+# Strengths and watch-outs are home to every factor: two strengths can sit side by side.
+layers:
+  lagna: {intro: "On the outside you", label: "rising sign", home: [core, strengths, watch_outs]}
+  moon: {intro: "inside you", label: "Moon", home: [mind, strengths, watch_outs]}
+  mulank: {intro: "in work and goals you", label: "number", home: [work, strengths, watch_outs]}
+
+angles:
+  core: "Core nature"
+  mind: "Mind and feelings"
+  work: "Work style and money"
+  relationships: "With people close to you"
+  strengths: "Strengths"
+  watch_outs: "Watch out for"
+
+# How much each factor counts for each angle (rising sign leads the outer nature, Moon the mind,
+# number the drive at work). Agreement between factors adds on top.
+weights:
+  core: {lagna: 3, moon: 2, mulank: 1.5}
+  mind: {lagna: 1, moon: 3, mulank: 1}
+  work: {lagna: 2, moon: 1, mulank: 3}
+  relationships: {lagna: 2, moon: 3, mulank: 1.5}
+  strengths: {lagna: 2, moon: 2, mulank: 2}
+  watch_outs: {lagna: 2, moon: 2, mulank: 2}
+# Agreement lines (one trait pole held by two or three factors) go to the core angle, or to
+# watch_outs for a pole marked watch.
+agree_bonus: 1.5      # added per other factor sharing an axis pole with the atom
+per_angle: 4          # lines kept per angle
+
+# Trait axes. Two factors on opposite poles of one axis never both appear as plain lines;
+# they become one blend line that says which part of the person shows which side.
+axes:
+  pace:
+    fast: {label: "quick to act", lagna: "come across as quick and active", moon: "feel and react fast", mulank: "go after goals at speed"}
+    steady: {label: "slow and steady", lagna: "come across as calm and unhurried", moon: "take time to feel settled", mulank: "build slowly and steadily"}
+    use: "Let the quick side start things and the steady side finish them."
+  decide:
+    quick: {label: "quick to decide", lagna: "decide on the spot", moon: "make up your mind fast", mulank: "commit quickly to a plan"}
+    careful: {label: "careful in decisions", lagna: "weigh things before acting", moon: "turn decisions over again and again", mulank: "check every detail before committing"}
+    use: "Decide fast on small things and sleep on the big ones."
+  social:
+    outgoing: {label: "easy with people", lagna: "mix easily with people", moon: "need people and talk to feel good", mulank: "work best with people around"}
+    reserved: {label: "private and reserved", lagna: "keep a private, reserved manner", moon: "keep feelings to yourself", mulank: "prefer to work alone or with a few trusted people"}
+    use: "People may read you only from one side; tell those close to you what the other side needs."
+  style:
+    direct: {label: "frank and direct", lagna: "speak plainly and frankly", moon: "feel strongly and say so", mulank: "push your point openly"}
+    gentle: {label: "soft and tactful", lagna: "come across as soft and tactful", moon: "are tender and easily hurt", mulank: "win people over gently"}
+    use: "Your words may land harder or softer than you feel; check how they were taken."
+  feeling:
+    even: {label: "emotionally steady", lagna: "look composed", moon: "stay emotionally steady", mulank: "keep a cool head at work"}
+    changeable: {label: "moods that rise and fall", watch: true, lagna: "show moods on the face", moon: "feel moods rise and fall", mulank: "work in bursts that follow your mood"}
+    use: "A fixed routine evens out the changeable side."
+  risk:
+    bold: {label: "bold", lagna: "take risks openly", moon: "have a daring streak", mulank: "back big bets"}
+    cautious: {label: "cautious", lagna: "play it safe", moon: "worry about what could go wrong", mulank: "protect what is already built"}
+    use: "Take risks with a set limit, so both sides are satisfied."
+  view:
+    practical: {label: "practical", lagna: "look at what works", moon: "think in practical terms", mulank: "chase concrete results"}
+    idealistic: {label: "led by ideals", lagna: "show big ideals", moon: "dream of how things should be", mulank: "work for a cause or a meaning"}
+    use: "Pick goals that serve both the result and the meaning."
+  control:
+    lead: {label: "a natural leader", lagna: "take charge", moon: "need respect and a say", mulank: "want to be at the top"}
+    support: {label: "a supporter of others", lagna: "prefer to help from the side", moon: "find meaning in caring for others", mulank: "do best as a trusted partner or helper"}
+    use: "Lead where you know the field and support where you are learning."
+  focus:
+    one: {label: "single-minded", lagna: "stick to one aim", moon: "dwell deeply on one thing", mulank: "go deep in one field"}
+    many: {label: "many-sided", lagna: "take up many interests", moon: "have a mind that jumps between ideas", mulank: "run several things at once"}
+    use: "Keep one main line of work and let the side interests feed it."
+
+# --------------------------------------------------------------------------------------------- lagna
+# core/work/relationships lines come straight from the lagna report (ref), so the two never differ.
+lagna:
+  Aries:
+    - {a: core, ref: "report:lagna.Aries.personality", x: [pace.fast, decide.quick, control.lead, risk.bold], src: LAG}
+    - {a: work, ref: "report:lagna.Aries.career", x: [risk.bold], src: LAG}
+    - {a: relationships, ref: "report:lagna.Aries.relationship", x: [style.direct], src: LAG}
+    - {a: strengths, t: "Courage to begin what others only talk about.", x: [risk.bold], src: APP}
+    - {a: watch_outs, t: "Impatience and quick anger that cools as fast as it rises.", src: APP}
+  Taurus:
+    - {a: core, ref: "report:lagna.Taurus.personality", x: [pace.steady, decide.careful, risk.cautious], src: LAG}
+    - {a: work, ref: "report:lagna.Taurus.career", x: [view.practical], src: LAG}
+    - {a: relationships, ref: "report:lagna.Taurus.relationship", x: [feeling.even], src: LAG}
+    - {a: strengths, t: "Staying power: keeps going long after others stop.", x: [pace.steady], src: APP}
+    - {a: watch_outs, t: "Stubbornness and holding on to comfort or old hurt too long.", src: APP}
+  Gemini:
+    - {a: core, ref: "report:lagna.Gemini.personality", x: [social.outgoing, focus.many, pace.fast], src: LAG}
+    - {a: work, ref: "report:lagna.Gemini.career", src: LAG}
+    - {a: relationships, ref: "report:lagna.Gemini.relationship", x: [social.outgoing], src: LAG}
+    - {a: strengths, t: "Learns anything quickly and explains it well.", src: APP}
+    - {a: watch_outs, t: "Scattered effort and leaving things half done.", src: APP}
+  Cancer:
+    - {a: core, ref: "report:lagna.Cancer.personality", x: [feeling.changeable, style.gentle, control.support], src: LAG}
+    - {a: work, ref: "report:lagna.Cancer.career", x: [control.support], src: LAG}
+    - {a: relationships, ref: "report:lagna.Cancer.relationship", src: LAG}
+    - {a: strengths, t: "Makes people feel looked after and safe.", x: [control.support], src: APP}
+    - {a: watch_outs, t: "Taking things personally and clinging when feeling unsure.", src: APP}
+  Leo:
+    - {a: core, ref: "report:lagna.Leo.personality", x: [control.lead, social.outgoing, risk.bold], src: LAG}
+    - {a: work, ref: "report:lagna.Leo.career", x: [control.lead], src: LAG}
+    - {a: relationships, ref: "report:lagna.Leo.relationship", src: LAG}
+    - {a: strengths, t: "Presence and generosity that draw people to follow.", x: [control.lead], src: APP}
+    - {a: watch_outs, t: "Pride that finds it hard to accept advice or say sorry.", src: APP}
+  Virgo:
+    - {a: core, ref: "report:lagna.Virgo.personality", x: [decide.careful, view.practical, risk.cautious], src: LAG}
+    - {a: work, ref: "report:lagna.Virgo.career", x: [decide.careful], src: LAG}
+    - {a: relationships, ref: "report:lagna.Virgo.relationship", src: LAG}
+    - {a: strengths, t: "Accuracy: spots the error everyone else missed.", x: [decide.careful], src: APP}
+    - {a: watch_outs, t: "Worry and being too critical of self and others.", src: APP}
+  Libra:
+    - {a: core, ref: "report:lagna.Libra.personality", x: [style.gentle, social.outgoing, decide.careful], src: LAG}
+    - {a: work, ref: "report:lagna.Libra.career", x: [social.outgoing], src: LAG}
+    - {a: relationships, ref: "report:lagna.Libra.relationship", src: LAG}
+    - {a: strengths, t: "Fairness and a gift for bringing people to agreement.", x: [style.gentle], src: APP}
+    - {a: watch_outs, t: "Putting off decisions to keep everyone happy.", src: APP}
+  Scorpio:
+    - {a: core, ref: "report:lagna.Scorpio.personality", x: [social.reserved, focus.one, risk.bold], src: LAG}
+    - {a: work, ref: "report:lagna.Scorpio.career", x: [focus.one], src: LAG}
+    - {a: relationships, ref: "report:lagna.Scorpio.relationship", src: LAG}
+    - {a: strengths, t: "Depth and grit: sees through people and does not quit.", x: [focus.one], src: APP}
+    - {a: watch_outs, t: "Suspicion and keeping score of old wrongs.", src: APP}
+  Sagittarius:
+    - {a: core, ref: "report:lagna.Sagittarius.personality", x: [view.idealistic, style.direct, focus.many], src: LAG}
+    - {a: work, ref: "report:lagna.Sagittarius.career", x: [view.idealistic], src: LAG}
+    - {a: relationships, ref: "report:lagna.Sagittarius.relationship", src: LAG}
+    - {a: strengths, t: "Hope and honesty that lift people around them.", x: [view.idealistic], src: APP}
+    - {a: watch_outs, t: "Promising more than can be done and preaching.", src: APP}
+  Capricorn:
+    - {a: core, ref: "report:lagna.Capricorn.personality", x: [pace.steady, view.practical, focus.one, risk.cautious], src: LAG}
+    - {a: work, ref: "report:lagna.Capricorn.career", x: [view.practical], src: LAG}
+    - {a: relationships, ref: "report:lagna.Capricorn.relationship", src: LAG}
+    - {a: strengths, t: "Patience and discipline that build something lasting.", x: [pace.steady], src: APP}
+    - {a: watch_outs, t: "All work and little warmth; seeming cold when only busy.", src: APP}
+  Aquarius:
+    - {a: core, ref: "report:lagna.Aquarius.personality", x: [view.idealistic, social.reserved], src: LAG}
+    - {a: work, ref: "report:lagna.Aquarius.career", src: LAG}
+    - {a: relationships, ref: "report:lagna.Aquarius.relationship", src: LAG}
+    - {a: strengths, t: "Original thinking that works for the good of many.", x: [view.idealistic], src: APP}
+    - {a: watch_outs, t: "Seeming distant and holding fixed opinions.", src: APP}
+  Pisces:
+    - {a: core, ref: "report:lagna.Pisces.personality", x: [style.gentle, view.idealistic, feeling.changeable], src: LAG}
+    - {a: work, ref: "report:lagna.Pisces.career", src: LAG}
+    - {a: relationships, ref: "report:lagna.Pisces.relationship", x: [style.gentle], src: LAG}
+    - {a: strengths, t: "Compassion and imagination that others feel at once.", x: [style.gentle], src: APP}
+    - {a: watch_outs, t: "Escaping from hard facts and being taken advantage of.", src: APP}
+
+# --------------------------------------------------------------------------------------------- Moon sign
+# The V33 self-view line (by the Moon sign's lord) is added to `mind` by the combiner from reading_method.yaml.
+moon:
+  Aries:
+    - {a: mind, t: "A quick, restless mind; feelings flare up and settle fast.", x: [pace.fast, style.direct], src: BJ17}
+    - {a: relationships, t: "Warm and protective, but wants things done their way and now.", x: [decide.quick], src: BJ17}
+    - {a: strengths, t: "Bounces back fast after a setback.", src: BJ17}
+    - {a: watch_outs, t: "Acting on the first feeling before the second one arrives.", src: BJ17}
+  Taurus:
+    - {a: mind, t: "A calm, contented mind that likes comfort, good food and beauty; slow to be shaken.", x: [feeling.even, pace.steady], src: BJ17}
+    - {a: relationships, t: "Loyal and steady in affection; gives security and wants it back.", x: [feeling.even], src: BJ17}
+    - {a: strengths, t: "Peace of mind that steadies the people around.", x: [feeling.even], src: BJ17}
+    - {a: watch_outs, t: "Resisting change even when it is needed.", src: BJ17}
+  Gemini:
+    - {a: mind, t: "A lively, curious mind that needs talk, reading and variety.", x: [focus.many, social.outgoing], src: BJ17}
+    - {a: relationships, t: "Friendly and witty; keeps close ties through conversation.", x: [social.outgoing], src: BJ17}
+    - {a: strengths, t: "Sees many sides of a question at once.", x: [focus.many], src: BJ17}
+    - {a: watch_outs, t: "Overthinking and nervous restlessness.", src: BJ17}
+  Cancer:
+    - {a: mind, t: "Deep feelings that follow the mood of home and the people near; strong memory.", x: [feeling.changeable, style.gentle], src: BJ17}
+    - {a: relationships, t: "Devoted to family; cares for others before self.", x: [control.support], src: BJ17}
+    - {a: strengths, t: "Strong intuition about what others need.", src: BJ17}
+    - {a: watch_outs, t: "Holding on to hurt and worrying about loved ones.", src: BJ17}
+  Leo:
+    - {a: mind, t: "A proud, generous mind that needs respect and a sense of purpose.", x: [control.lead, style.direct], src: BJ17}
+    - {a: relationships, t: "Loyal and big-hearted; protects those close and expects loyalty back.", src: BJ17}
+    - {a: strengths, t: "Self-belief that holds up under pressure.", x: [control.lead], src: BJ17}
+    - {a: watch_outs, t: "Feeling hurt when not given due credit.", src: BJ17}
+  Virgo:
+    - {a: mind, t: "An analytical, careful mind that notices details and reads between the lines.", x: [decide.careful, view.practical], src: BJ17}
+    - {a: relationships, t: "Shows care by being useful; modest about own needs.", x: [control.support], src: BJ17}
+    - {a: strengths, t: "Clear judgement and a good memory for facts.", x: [decide.careful], src: BJ17}
+    - {a: watch_outs, t: "Worry over small things and self-criticism.", src: BJ17}
+  Libra:
+    - {a: mind, t: "A balanced mind that wants fairness, beauty and calm around it.", x: [style.gentle, decide.careful], src: BJ17}
+    - {a: relationships, t: "Feels complete in partnership; avoids hurting anyone.", x: [social.outgoing, style.gentle], src: BJ17}
+    - {a: strengths, t: "Sees the other person's side and makes peace.", x: [style.gentle], src: BJ17}
+    - {a: watch_outs, t: "Saying yes to avoid conflict and resenting it later.", src: BJ17}
+  Scorpio:
+    - {a: mind, t: "Intense feelings held inside; a private, determined mind that does not forget.", x: [social.reserved, focus.one], src: BJ17}
+    - {a: relationships, t: "Loyal and possessive; trust once broken is hard to rebuild.", x: [social.reserved], src: BJ17}
+    - {a: strengths, t: "Emotional strength in a crisis.", src: BJ17}
+    - {a: watch_outs, t: "Brooding and suspicion when hurt.", src: BJ17}
+  Sagittarius:
+    - {a: mind, t: "An optimistic, principled mind drawn to learning, faith and travel.", x: [view.idealistic, style.direct], src: BJ17}
+    - {a: relationships, t: "Frank and generous; needs freedom and shared beliefs.", x: [style.direct], src: BJ17}
+    - {a: strengths, t: "Faith that things will work out, which often makes them work out.", x: [view.idealistic], src: BJ17}
+    - {a: watch_outs, t: "Bluntness that hurts without meaning to.", src: BJ17}
+  Capricorn:
+    - {a: mind, t: "A controlled, practical mind; duty comes first and feelings are kept in check.", x: [feeling.even, view.practical, risk.cautious], src: BJ17}
+    - {a: relationships, t: "Shows love through responsibility rather than words.", x: [social.reserved], src: BJ17}
+    - {a: strengths, t: "Keeps working calmly through hard times.", x: [feeling.even], src: BJ17}
+    - {a: watch_outs, t: "Pessimism and carrying burdens alone.", src: BJ17}
+  Aquarius:
+    - {a: mind, t: "A thoughtful, detached mind that cares about people in general and new ideas.", x: [view.idealistic, social.reserved], src: BJ17}
+    - {a: relationships, t: "A true friend who needs space; shows care by helping, not by fuss.", x: [social.reserved], src: BJ17}
+    - {a: strengths, t: "Stays objective when others get carried away.", x: [feeling.even], src: BJ17}
+    - {a: watch_outs, t: "Seeming cool or distant to those who want closeness.", src: BJ17}
+  Pisces:
+    - {a: mind, t: "A sensitive, imaginative mind that absorbs others' feelings; spiritual leanings.", x: [style.gentle, view.idealistic, feeling.changeable], src: BJ17}
+    - {a: relationships, t: "Kind and giving; forgives easily and needs gentle care back.", x: [style.gentle], src: BJ17}
+    - {a: strengths, t: "Compassion and creative imagination.", x: [style.gentle], src: BJ17}
+    - {a: watch_outs, t: "Daydreaming and difficulty saying no.", src: BJ17}
+
+# --------------------------------------------------------------------------------------------- mulank
+# 1-3 point to the numerology page's own lines (his videos). 4-9 are common practice until his videos are read.
+mulank:
+  1:
+    - {a: relationships, ref: "numerology:mulank.1.traits.0", src: N1}
+    - {a: work, ref: "numerology:mulank.1.traits.1", x: [control.lead, decide.quick], src: N1}
+    - {a: work, ref: "numerology:mulank.1.traits.2", x: [control.lead], src: N1}
+    - {a: watch_outs, ref: "numerology:mulank.1.traits.3", src: N1}
+    - {a: strengths, t: "Leadership and the nerve to stand alone.", x: [control.lead], src: N1}
+  2:
+    - {a: relationships, ref: "numerology:mulank.2.traits.0", x: [style.gentle], src: N2}
+    - {a: relationships, ref: "numerology:mulank.2.traits.1", x: [style.gentle, control.support], src: N2}
+    - {a: mind, ref: "numerology:mulank.2.traits.2", x: [feeling.changeable], src: N2}
+    - {a: watch_outs, ref: "numerology:mulank.2.traits.3", src: N2}
+    - {a: strengths, t: "Listening and calming people down.", x: [style.gentle], src: N2}
+  3:
+    - {a: work, ref: "numerology:mulank.3.traits.0", x: [focus.one], src: N3}
+    - {a: work, ref: "numerology:mulank.3.traits.1", x: [view.practical, risk.cautious], src: N3}
+    - {a: work, ref: "numerology:mulank.3.traits.2", x: [control.lead], src: N3}
+    - {a: watch_outs, ref: "numerology:mulank.3.traits.3", src: N3}
+    - {a: relationships, ref: "numerology:mulank.3.traits.4", x: [social.reserved], src: N3}
+    - {a: strengths, t: "Knowledge plus hard work, the pair that lifts them.", x: [focus.one], src: N3}
+  4:
+    - {a: core, t: "Unconventional; questions rules and sees things from an unusual angle.", x: [view.idealistic], src: CN}
+    - {a: work, t: "Hard-working and inventive; life brings sudden turns, up and down.", x: [risk.bold], src: CN}
+    - {a: relationships, t: "Few but close friends; can be misunderstood at first.", x: [social.reserved], src: CN}
+    - {a: strengths, t: "Finds new ways where the old ones are blocked.", src: CN}
+    - {a: watch_outs, t: "Arguing for the sake of it and sudden decisions.", src: CN}
+  5:
+    - {a: core, t: "Quick-witted, adaptable and good with words and numbers.", x: [pace.fast, focus.many], src: CN}
+    - {a: work, t: "Business sense and a knack for trade, sales and communication; likes change.", x: [focus.many, social.outgoing], src: CN}
+    - {a: relationships, t: "Friendly and easy to talk to; makes friends everywhere.", x: [social.outgoing], src: CN}
+    - {a: strengths, t: "Adapts to any situation and turns it to advantage.", x: [focus.many], src: CN}
+    - {a: watch_outs, t: "Restlessness and nervous strain from doing too much.", src: CN}
+  6:
+    - {a: core, t: "Charming, artistic and fond of comfort, home and beauty.", x: [style.gentle], src: CN}
+    - {a: work, t: "Does well in arts, design, hospitality and work that pleases people.", x: [social.outgoing], src: CN}
+    - {a: relationships, t: "Responsible and caring in family life; wants harmony at home.", x: [control.support], src: CN}
+    - {a: strengths, t: "Makes any place pleasant and draws people in.", x: [social.outgoing], src: CN}
+    - {a: watch_outs, t: "Spending on comfort and wanting approval.", src: CN}
+  7:
+    - {a: core, t: "Thoughtful, intuitive and drawn to the deeper meaning of things.", x: [view.idealistic, social.reserved], src: CN}
+    - {a: work, t: "Suits research, healing, spiritual or specialist work done in its own way.", x: [focus.one], src: CN}
+    - {a: relationships, t: "Needs time alone; close to a few who understand them.", x: [social.reserved], src: CN}
+    - {a: strengths, t: "Insight that sees beneath the surface.", src: CN}
+    - {a: watch_outs, t: "Withdrawing and keeping doubts to self.", src: CN}
+  8:
+    - {a: core, t: "Serious, patient and responsible; results come slowly but surely.", x: [pace.steady, risk.cautious], src: CN}
+    - {a: work, t: "Steady, disciplined worker who rises through long effort; suits law, admin and big systems.", x: [pace.steady, view.practical], src: CN}
+    - {a: relationships, t: "Reserved and dependable; often misunderstood as cold.", x: [social.reserved], src: CN}
+    - {a: strengths, t: "Endurance that outlasts every obstacle.", x: [pace.steady], src: CN}
+    - {a: watch_outs, t: "Delays and low moods when results are slow.", src: CN}
+  9:
+    - {a: core, t: "Energetic, courageous and a fighter for what they believe.", x: [risk.bold, style.direct], src: CN}
+    - {a: work, t: "Suits defence, sport, engineering, surgery and work that needs courage.", x: [risk.bold, pace.fast], src: CN}
+    - {a: relationships, t: "Protective and generous; quick temper that is soon over.", x: [style.direct], src: CN}
+    - {a: strengths, t: "Courage and the energy to finish a fight.", x: [risk.bold], src: CN}
+    - {a: watch_outs, t: "Anger, haste and accidents from rushing.", src: CN}
+
+# --------------------------------------------------------------------------------------------- pair rules
+planet_kw:   # one word each, so pair lines read cleanly
+  Sun: "self-respect"
+  Moon: "feeling"
+  Mars: "drive"
+  Mercury: "intellect"
+  Jupiter: "wisdom"
+  Venus: "charm"
+  Saturn: "discipline"
+  Rahu: "ambition"
+  Ketu: "insight"
+planet_number: {Sun: 1, Moon: 2, Jupiter: 3, Rahu: 4, Mercury: 5, Venus: 6, Ketu: 7, Saturn: 8, Mars: 9}
+
+lords:   # Moon sign lord x lagna lord (BPHS3)
+  same: "Your Moon sign and rising sign share one ruler, {a}: its {kwa} runs through both the inner and the outer self."
+  friends: "{a} (lord of your Moon sign) and {b} (lord of your rising sign) are friends: your {kwa} and your {kwb} work as a team."
+  one_way: "{a} (Moon's lord) and {b} (rising sign's lord) are on unequal terms: your {kwa} and your {kwb} help each other only part of the time."
+  neutral: "{a} (Moon's lord) and {b} (rising sign's lord) are neutral: your {kwa} and your {kwb} sit side by side without much help or clash."
+  enemies: "{a} (Moon's lord) and {b} (rising sign's lord) do not get on: your {kwa} and your {kwb} can pull different ways; choosing which leads in each situation helps."
+
+number_with:   # mulank against the number of the Moon's lord and of the lagna lord (NUMREL)
+  same: "Your number {m} is ruled by {p}, the same planet that rules your {what}, which doubles its {kw}."
+  friend: "Your number {m} ({mp}) is a friend of {n} ({p}, lord of your {what}): your drive and your {side} pull the same way."
+  neutral: "Your number {m} ({mp}) is neutral to {n} ({p}, lord of your {what}): your drive and your {side} work independently."
+  enemy: "Your number {m} ({mp}) does not sit well with {n} ({p}, lord of your {what}): what you chase at work and your {side} may want different things, so check big commitments against both."
+  side: {moon: "feelings", lagna: "outer manner"}
+  what: {moon: "Moon sign", lagna: "rising sign"}
+
+moon_house:   # house of the Moon counted from the lagna (HOUSES)
+  1: "The Moon is in your rising sign: the inner and outer self share one nature, so what you are inside is what people meet."
+  2: "The Moon is in the sign next to your rising sign: inner and outer self have different natures, so people may not guess what you feel."
+  12: "The Moon is in the sign before your rising sign: inner and outer self have different natures, so people may not guess what you feel."
+  3: "The Moon is 3rd from your rising sign: the mind backs your efforts and courage."
+  11: "The Moon is 11th from your rising sign: the mind backs your goals and friendships."
+  4: "The Moon is in a pillar house (4th) from your rising sign: a settled mind supports the outer life."
+  10: "The Moon is in a pillar house (10th) from your rising sign: feelings drive your work and public life."
+  7: "The Moon is opposite your rising sign: you feel most complete with a partner or with people to face."
+  5: "The Moon is in a trine (5th) from your rising sign: instinct and action agree, a natural harmony."
+  9: "The Moon is in a trine (9th) from your rising sign: instinct and action agree, a natural harmony."
+  6: "The Moon is 6th from your rising sign: inner worries and outer duties pull against each other at times; private stress may not show."
+  8: "The Moon is 8th from your rising sign: a private inner life that others rarely see; deep feelings may not show on the outside."
+
+elements:
+  signs: {fire: [Aries, Leo, Sagittarius], earth: [Taurus, Virgo, Capricorn], air: [Gemini, Libra, Aquarius], water: [Cancer, Scorpio, Pisces]}
+  same: "Moon sign and rising sign are both {e} signs: one temperament inside and out, so it shows strongly."
+  fire_air: "Fire and air feed each other: ideas turn into action quickly."
+  earth_water: "Earth and water hold each other: feelings are kept safe by practical care."
+  clash: "Your Moon sign is {e1} and your rising sign {e2}: two temperaments, which gives range but some inner friction to manage."
+
+triple:
+  all_same: "All three ({p}) point to one planet: its {kw} is the strongest single mark of your nature."
+  agree_all: "{label}, from all three angles: {how}."
+  agree_two: "{label}, from two angles: {how}."

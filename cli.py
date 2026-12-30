@@ -61,7 +61,8 @@ def main(argv=None):
                                         "shadbala", "yogas", "lalkitab", "tradition", "prashna", "hora",
                                         "year", "years", "report", "yogini", "chara", "kp", "rp",
                                         "journal-template", "journal-compare", "writeup", "compare", "reading",
-                                        "scenes", "ask", "numerology", "questions", "session"])
+                                        "scenes", "ask", "numerology", "questions", "session",
+                                        "personality", "personality-matrix"])
     ap.add_argument("--journal", type=Path, default=None)
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--bphs-adjust", action="store_true")
@@ -89,10 +90,24 @@ def main(argv=None):
     ap.add_argument("--tz", default=None)
     ap.add_argument("--place", default=None, help="Birth town, e.g. 'Udupi' or 'Puttur, Karnataka'")
     ap.add_argument("--name", default=None, help="Name for numerology name number (optional)")
+    ap.add_argument("--mulank", type=int, default=None, help="personality: mulank 1-9 (with --moon and --lagna, no chart needed)")
+    ap.add_argument("--moon", default=None, help="personality: Moon sign, e.g. Leo")
+    ap.add_argument("--lagna", default=None, help="personality: rising sign, e.g. Virgo")
     a = ap.parse_args(argv)
     if a.command == "questions":
         from jyotish import questions
         print(questions.menu_text())
+        return
+    if a.command == "personality-matrix":
+        from jyotish import personality
+        out = a.out or Path("personality_matrix.csv")
+        n = personality.write_matrix(out)
+        print(f"Wrote {n} mixes to {out}")
+        return
+    if a.command == "personality" and a.mulank and a.moon and a.lagna:
+        from jyotish import personality
+        r = personality.build(a.mulank, a.moon.capitalize(), a.lagna.capitalize())
+        print(r["text"]) if a.format == "text" else dump(r, a.format)
         return
     if a.command == "session":
         from jyotish import session
@@ -202,6 +217,10 @@ def main(argv=None):
     elif a.command == "numerology":
         from jyotish import numerology
         r = numerology.reading(birth.local.date(), a.name)
+        print(r["text"]) if a.format == "text" else dump(r, a.format)
+    elif a.command == "personality":
+        from jyotish import personality
+        r = personality.for_chart(chart, birth.local.date())
         print(r["text"]) if a.format == "text" else dump(r, a.format)
     elif a.command == "hora":
         dump(forecast.hora_detail(chart), a.format)
