@@ -1,10 +1,16 @@
-# Numerology module. Own words. src: N1/N2/N3 = mulank videos (Astro Arun Pandit, Numerology Foundation
+# Numerology module. Own words. src: N1-N9 = mulank videos (Astro Arun Pandit, Numerology Foundation
 # Course playlist), CN = common numerology practice (not yet checked against his videos).
 version: 1
 sources:
   N1: "Mulank 1 video (Ss7WKnlENuA, 29 Jan 2022)"
   N2: "Mulank 2 video (hbAsH7rr-R8, 31 Jan 2022)"
   N3: "Mulank 3 video (MDCQSdIghSk, 2 Feb 2022)"
+  N4: "Mulank 4 video (9mskxyGl0B8, 5 Feb 2022)"
+  N5: "Mulank 5 video (UzGTM_zJTBE, 7 Feb 2022)"
+  N6: "Mulank 6 video (T6j8lnyLgw0, 9 Feb 2022)"
+  N7: "Mulank 7 video (XYd-fPh2cdU, 11 Feb 2022)"
+  N8: "Mulank 8 video (oLRbmgt9pfo, 13 Feb 2022)"
+  N9: "Mulank 9 video (l_mFqsMcrQo, 17 Feb 2022)"
   L1: "How to make your Lo Shu grid (pFSdejEZHEY, 25 Feb 2022)"
   CN: "Common numerology practice (Cheiro-style day and full-date numbers; Lo Shu square)"
 method:
@@ -38,6 +44,58 @@ mulank:
     careers: ["Finance: CA, CS, actuary, banking, insurance", "Best of all: own work or business"]
     tip: "Hard work plus clean conduct opens every door"
     note: "Compatible numbers and colours are in a part of the video the transcript skips"
+  # 4-9 from his mulank videos (N4-N9), own words. Timestamps per trait, in order:
+  # N4: 3:58-4:21, 4:30-5:25, 5:33-5:58, 6:06-6:55, 7:38-8:33, 8:42-9:28, 9:36-12:37; careers 13:47-14:25; tip/colours 14:34-17:49
+  4:
+    src: N4
+    traits: ["Original thinker who copies no one and lives in their own way", "Very hard-working; in a job others can take the credit, so it pays to work smart", "Doesn't follow tradition blindly and can be seen as a rebel", "Small circle: family may not understand them, but their few friendships are loyal and they stand by those friends", "Argues with facts and logic and usually wins, which can cost a friendship", "Puts safety and security first; avoids big risks and prefers a secure job", "A partner who doesn't understand them strains married life"]
+    careers: ["Technical work: computers, internet, software and hardware, technology", "Medicine"]
+    tip: "Meditate, learn to say no, and team up with people of mulank 1, 6 or 7"
+    colours: ["Light colours (not black)"]
+    compatible: [1, 6, 7]
+    careful_with: [4, 8]
+  # N5: 1:25-2:00, 2:08-2:56, 2:56-3:38, 3:48-5:37, 5:07-5:22, 6:01-7:35; tip 8:08-8:23; careers 9:13-9:46
+  5:
+    src: N5
+    traits: ["Quick brain that picks things up fast, though lazy at times", "Flexible like mercury: fits in with every age group and is liked by all", "Excellent, convincing and diplomatic speaker who builds strong ties with clients", "Money-minded and drawn to quick money; dislikes routine and needs variety, so often runs more than one business", "Takes big risks and usually comes out ahead", "Gives advice that helps others' careers but feels let down when nothing comes back; after a betrayal the big friend circle shrinks"]
+    careers: ["Any business", "Consulting", "Import-export and work that brings income from abroad"]
+    tip: "Stay active with yoga or a sport"
+  # N6: 1:14-1:56, 1:56-2:26, 2:26-2:44, 4:43-5:31, 5:40-6:30; colours 7:06-7:45; careers 7:45-8:25; tip 8:25-8:41
+  # Partners: the video names 1, 2 and 7 as poor matches (6:30-6:46), but the number table (relations) has 1 and 7
+  # as friends, so no list is kept here until the two are reconciled.
+  6:
+    src: N6
+    traits: ["Loves luxury and good brands; well dressed, well mannered, clean and orderly", "Drawn to beauty and art, with a creative eye for design", "Charming and admired; romance matters to them", "Very giving and helps beyond need, which others can exploit", "Love of comfort can slide into overindulgence and late parties if not kept in check"]
+    careers: ["Interior, dress and other design; architecture", "Restaurants and hospitality", "High-end property brokerage and luxury goods", "Arts and modelling"]
+    tip: "Help others, but never to your own loss"
+    colours: ["Multicolour", "White", "Blue"]
+  # N7: 1:26-1:48, 2:03-2:25, 2:42-3:28, 3:45-3:54, 4:01-4:52, 5:38-6:41, 6:48-7:59, 8:06-9:25
+  7:
+    src: N7
+    traits: ["Finds it hard to decide on time or alone; a partner helps their work grow", "Big dreamer whose mind runs on imagined things", "Loving and generous, drawn to social service, though money lent may not come back", "Quick, active multitasker", "Sensitive: small things hurt and worries build up", "Drawn to the mysterious and to occult studies such as astrology, numerology and tarot", "Curious about news and the world; a researcher who goes to the root, a sharp observer and critic", "Strong intuition and gut feeling that grows with age; spiritual by nature"]
+    careers: ["Astrology, numerology, tarot and other occult studies", "Research and education"]
+    tip: "Meditation sharpens the intuition; exercise and yoga calm the worries"
+  # N8: 0:00-0:18 + 2:49-3:42 + 10:34-10:43, 4:21-4:41, 4:41-5:06, 5:13-6:14, 4:06-4:14, 6:58-8:11, 6:23-6:51, 9:12-10:16
+  # careers 6:58-8:11; numbers 8:19-9:04 (4 is "only temporary" in the video but a friend in the table, so left out)
+  8:
+    src: N8
+    traits: ["Results come late, through hurdles and delays, but a fixed direction brings success that can be big and lasting", "Very hard-working and the boss's favourite, though others may take the credit", "Careful money manager who spends with thought and can be seen as stingy", "Disciplined and fair like a judge; speaks little, avoids arguments and keeps one or two close friends", "Kind-hearted; drawn to charity and religious work", "Detail-minded; notices what others miss", "Shortcuts and wrong deeds come back fast, so honesty pays", "Tense when help doesn't come in time or when thinking too far ahead; anger can lead to rash decisions"]
+    careers: ["Budgeting, fund, portfolio and wealth management", "Real estate and building", "Law"]
+    tip: "Keep one fixed direction, stay honest, and make fitness, yoga or meditation daily"
+    compatible: [3, 5, 6]
+    careful_with: [1, 8]
+  # N9 (l_mFqsMcrQo, 17 Feb 2022): 1:01-1:22, 1:22-2:32, 2:37-3:09, 3:09-3:25, 3:25-4:46, 5:00-6:33, 8:24-9:04,
+  # 9:04-9:54, 10:08-11:39; careers 12:16-13:12; numbers 13:16-15:06; colours 15:12-15:33
+  # Partners: the video also likes 2 and wants 8 avoided, but the number table has 2-9 as enemies (as in OG1) and
+  # 8 as neutral, so only the numbers both agree on are kept.
+  9:
+    src: N9
+    traits: ["Short-tempered: anger flares fast at pointless things", "Very straightforward; says what is right without weighing how it lands, and dislikes roundabout talk", "Attractive and charming; draws admirers easily", "Disciplined and systematic; finishes work on time", "Wants control: strict at home and a firm leader at work whom the team follows", "Full of energy; can work long hours and does well in sport and physical activity", "Gives themselves fully to those who love them, but turns fierce when provoked", "Expresses ideas very well but hides heartache and never wants to look weak; high self-respect", "Unused energy turns into quarrels, even on others' behalf, which can bring legal trouble"]
+    careers: ["Own business, or any work with control in their hands", "Real estate: contractor or builder", "Own gym; iron and steel trade", "Politics", "Acting, writing and other creative work; sport"]
+    tip: "Put the energy into sport, gym or yoga, and meditate to stay calm; own business suits best"
+    colours: ["Light colours (avoid red, black and dark blue)"]
+    compatible: [1, 3, 5]
+    careful_with: [4]
 # --- Name number (added v0.14) ---------------------------------------------------------------
 name_sources:
   N10: "Name numerology and name correction (lVua3baRIzA, 26 Feb 2022)"

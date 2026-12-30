@@ -236,9 +236,8 @@ def build(mulank: int, moon: str, lagna: str, per_angle: int | None = None) -> d
                        "lagna": lagna, "lagna_lord": ll},
             "angles": out, "agreements": [_public(x) for x in agreements], "blends": [_public(x) for x in blends],
             "text": _text(out, R, mulank, moon, lagna),
-            "note": ("Built from rules: the lagna report, the numerology lines from his videos (mulank 1-3; "
-                     "4-9 are common practice until those videos are read), Moon-sign natures and the Moon "
-                     "chart teaching. Guidance for reflection, not certainty.")}
+            "note": ("Built from rules: the lagna report, the numerology lines from his mulank videos, "
+                     "Moon-sign natures and the Moon chart teaching. Guidance for reflection, not certainty.")}
 
 
 def _clauses(ax: str, by_pole: dict[str, set[str]], keys: dict, R: dict, lower: bool = False) -> list[str]:

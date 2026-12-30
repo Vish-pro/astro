@@ -12,7 +12,12 @@ sources:
   N1: "Mulank 1 video (Ss7WKnlENuA, 29 Jan 2022)"
   N2: "Mulank 2 video (hbAsH7rr-R8, 31 Jan 2022)"
   N3: "Mulank 3 video (MDCQSdIghSk, 2 Feb 2022)"
-  CN: "Common numerology practice; not yet checked against his mulank 4-9 videos"
+  N4: "Mulank 4 video (9mskxyGl0B8, 5 Feb 2022)"
+  N5: "Mulank 5 video (UzGTM_zJTBE, 7 Feb 2022)"
+  N6: "Mulank 6 video (T6j8lnyLgw0, 9 Feb 2022)"
+  N7: "Mulank 7 video (XYd-fPh2cdU, 11 Feb 2022)"
+  N8: "Mulank 8 video (oLRbmgt9pfo, 13 Feb 2022)"
+  N9: "Mulank 9 video (l_mFqsMcrQo, 17 Feb 2022)"
   BJ17: "Moon in each sign, Brihat Jataka ch. 17, worded for the app"
   V33: "Moon chart teaching (TM_MOON_CHART, V33)"
   APP: "The app's own wording of the sign or planet nature"
@@ -233,7 +238,8 @@ moon:
     - {a: watch_outs, t: "Daydreaming and difficulty saying no.", src: BJ17}
 
 # --------------------------------------------------------------------------------------------- mulank
-# 1-3 point to the numerology page's own lines (his videos). 4-9 are common practice until his videos are read.
+# Every mulank points to the numerology page's own lines (his mulank videos N1-N9), so the two never differ.
+# Mulank lines in core carry no trait axis: they always show, and the core angle belongs to the rising sign.
 mulank:
   1:
     - {a: relationships, ref: "numerology:mulank.1.traits.0", src: N1}
@@ -255,41 +261,60 @@ mulank:
     - {a: relationships, ref: "numerology:mulank.3.traits.4", x: [social.reserved], src: N3}
     - {a: strengths, t: "Knowledge plus hard work, the pair that lifts them.", x: [focus.one], src: N3}
   4:
-    - {a: core, t: "Unconventional; questions rules and sees things from an unusual angle.", x: [view.idealistic], src: CN}
-    - {a: work, t: "Hard-working and inventive; life brings sudden turns, up and down.", x: [risk.bold], src: CN}
-    - {a: relationships, t: "Few but close friends; can be misunderstood at first.", x: [social.reserved], src: CN}
-    - {a: strengths, t: "Finds new ways where the old ones are blocked.", src: CN}
-    - {a: watch_outs, t: "Arguing for the sake of it and sudden decisions.", src: CN}
+    - {a: core, ref: "numerology:mulank.4.traits.0", src: N4}
+    - {a: work, ref: "numerology:mulank.4.traits.1", src: N4}
+    - {a: core, ref: "numerology:mulank.4.traits.2", src: N4}
+    - {a: relationships, ref: "numerology:mulank.4.traits.3", x: [social.reserved], src: N4}
+    - {a: watch_outs, ref: "numerology:mulank.4.traits.4", x: [style.direct], src: N4}
+    - {a: work, ref: "numerology:mulank.4.traits.5", x: [risk.cautious], src: N4}
+    - {a: relationships, ref: "numerology:mulank.4.traits.6", src: N4}
+    - {a: strengths, t: "Fresh thinking, backed by facts and logic.", src: N4}
   5:
-    - {a: core, t: "Quick-witted, adaptable and good with words and numbers.", x: [pace.fast, focus.many], src: CN}
-    - {a: work, t: "Business sense and a knack for trade, sales and communication; likes change.", x: [focus.many, social.outgoing], src: CN}
-    - {a: relationships, t: "Friendly and easy to talk to; makes friends everywhere.", x: [social.outgoing], src: CN}
-    - {a: strengths, t: "Adapts to any situation and turns it to advantage.", x: [focus.many], src: CN}
-    - {a: watch_outs, t: "Restlessness and nervous strain from doing too much.", src: CN}
+    - {a: mind, ref: "numerology:mulank.5.traits.0", x: [pace.fast], src: N5}
+    - {a: relationships, ref: "numerology:mulank.5.traits.1", x: [social.outgoing], src: N5}
+    - {a: work, ref: "numerology:mulank.5.traits.2", x: [social.outgoing, style.gentle], src: N5}
+    - {a: work, ref: "numerology:mulank.5.traits.3", x: [focus.many], src: N5}
+    - {a: work, ref: "numerology:mulank.5.traits.4", x: [risk.bold], src: N5}
+    - {a: watch_outs, ref: "numerology:mulank.5.traits.5", src: N5}
+    - {a: strengths, t: "Fits in anywhere and talks people round.", x: [social.outgoing], src: N5}
   6:
-    - {a: core, t: "Charming, artistic and fond of comfort, home and beauty.", x: [style.gentle], src: CN}
-    - {a: work, t: "Does well in arts, design, hospitality and work that pleases people.", x: [social.outgoing], src: CN}
-    - {a: relationships, t: "Responsible and caring in family life; wants harmony at home.", x: [control.support], src: CN}
-    - {a: strengths, t: "Makes any place pleasant and draws people in.", x: [social.outgoing], src: CN}
-    - {a: watch_outs, t: "Spending on comfort and wanting approval.", src: CN}
+    - {a: core, ref: "numerology:mulank.6.traits.0", src: N6}
+    - {a: work, ref: "numerology:mulank.6.traits.1", src: N6}
+    - {a: relationships, ref: "numerology:mulank.6.traits.2", x: [social.outgoing], src: N6}
+    - {a: relationships, ref: "numerology:mulank.6.traits.3", x: [control.support], src: N6}
+    - {a: watch_outs, ref: "numerology:mulank.6.traits.4", src: N6}
+    - {a: strengths, t: "Taste, charm and an eye for making things beautiful.", x: [style.gentle], src: N6}
   7:
-    - {a: core, t: "Thoughtful, intuitive and drawn to the deeper meaning of things.", x: [view.idealistic, social.reserved], src: CN}
-    - {a: work, t: "Suits research, healing, spiritual or specialist work done in its own way.", x: [focus.one], src: CN}
-    - {a: relationships, t: "Needs time alone; close to a few who understand them.", x: [social.reserved], src: CN}
-    - {a: strengths, t: "Insight that sees beneath the surface.", src: CN}
-    - {a: watch_outs, t: "Withdrawing and keeping doubts to self.", src: CN}
+    - {a: work, ref: "numerology:mulank.7.traits.0", x: [decide.careful], src: N7}
+    - {a: mind, ref: "numerology:mulank.7.traits.1", x: [view.idealistic], src: N7}
+    - {a: relationships, ref: "numerology:mulank.7.traits.2", x: [control.support], src: N7}
+    - {a: work, ref: "numerology:mulank.7.traits.3", x: [pace.fast], src: N7}
+    - {a: watch_outs, ref: "numerology:mulank.7.traits.4", src: N7}
+    - {a: work, ref: "numerology:mulank.7.traits.5", x: [view.idealistic], src: N7}
+    - {a: mind, ref: "numerology:mulank.7.traits.6", src: N7}
+    - {a: mind, ref: "numerology:mulank.7.traits.7", src: N7}
+    - {a: strengths, t: "Intuition and a researcher's eye for the root of things.", src: N7}
   8:
-    - {a: core, t: "Serious, patient and responsible; results come slowly but surely.", x: [pace.steady, risk.cautious], src: CN}
-    - {a: work, t: "Steady, disciplined worker who rises through long effort; suits law, admin and big systems.", x: [pace.steady, view.practical], src: CN}
-    - {a: relationships, t: "Reserved and dependable; often misunderstood as cold.", x: [social.reserved], src: CN}
-    - {a: strengths, t: "Endurance that outlasts every obstacle.", x: [pace.steady], src: CN}
-    - {a: watch_outs, t: "Delays and low moods when results are slow.", src: CN}
+    - {a: work, ref: "numerology:mulank.8.traits.0", x: [pace.steady], src: N8}
+    - {a: work, ref: "numerology:mulank.8.traits.1", src: N8}
+    - {a: work, ref: "numerology:mulank.8.traits.2", x: [risk.cautious, view.practical], src: N8}
+    - {a: relationships, ref: "numerology:mulank.8.traits.3", x: [social.reserved], src: N8}
+    - {a: core, ref: "numerology:mulank.8.traits.4", src: N8}
+    - {a: mind, ref: "numerology:mulank.8.traits.5", x: [decide.careful], src: N8}
+    - {a: watch_outs, ref: "numerology:mulank.8.traits.6", src: N8}
+    - {a: watch_outs, ref: "numerology:mulank.8.traits.7", src: N8}
+    - {a: strengths, t: "Stamina: handles many tasks and keeps going long without tiring.", x: [pace.steady], src: N8}
   9:
-    - {a: core, t: "Energetic, courageous and a fighter for what they believe.", x: [risk.bold, style.direct], src: CN}
-    - {a: work, t: "Suits defence, sport, engineering, surgery and work that needs courage.", x: [risk.bold, pace.fast], src: CN}
-    - {a: relationships, t: "Protective and generous; quick temper that is soon over.", x: [style.direct], src: CN}
-    - {a: strengths, t: "Courage and the energy to finish a fight.", x: [risk.bold], src: CN}
-    - {a: watch_outs, t: "Anger, haste and accidents from rushing.", src: CN}
+    - {a: watch_outs, ref: "numerology:mulank.9.traits.0", x: [style.direct], src: N9}
+    - {a: relationships, ref: "numerology:mulank.9.traits.1", x: [style.direct], src: N9}
+    - {a: relationships, ref: "numerology:mulank.9.traits.2", src: N9}
+    - {a: work, ref: "numerology:mulank.9.traits.3", x: [view.practical], src: N9}
+    - {a: work, ref: "numerology:mulank.9.traits.4", x: [control.lead], src: N9}
+    - {a: work, ref: "numerology:mulank.9.traits.5", x: [pace.fast], src: N9}
+    - {a: relationships, ref: "numerology:mulank.9.traits.6", x: [style.direct], src: N9}
+    - {a: mind, ref: "numerology:mulank.9.traits.7", src: N9}
+    - {a: watch_outs, ref: "numerology:mulank.9.traits.8", src: N9}
+    - {a: strengths, t: "Energy, discipline and the nerve to lead.", x: [control.lead], src: N9}
 
 # --------------------------------------------------------------------------------------------- pair rules
 planet_kw:   # one word each, so pair lines read cleanly

@@ -55,9 +55,9 @@ def test_core_leads_with_the_lagna_reports_own_line():
         assert r["angles"]["core"][0]["text"] == rep[la]["personality"], (m, mo, la)
 
 
-def test_mulank_1_to_3_use_the_numerology_pages_words():
+def test_every_mulank_uses_the_numerology_pages_words():
     num = yaml.safe_load(open(P.ROOT / "numerology.yaml", encoding="utf-8"))["mulank"]
-    for m in (1, 2, 3):
+    for m in range(1, 10):
         mine = {x["text"].rstrip(".") for x in P._atoms("mulank", m, P.rules())}
         assert set(t.rstrip(".") for t in num[m]["traits"]) <= mine, m
 
@@ -129,3 +129,25 @@ def test_matrix_file(tmp_path):
     out = tmp_path / "m.csv"
     assert P.write_matrix(out) == 1296
     assert len(out.read_text(encoding="utf-8").splitlines()) == 1297
+
+
+def test_mulank_partner_lists_never_contradict_the_number_table():
+    """A video's 'get on best with' list holds no enemy, and 'careful with' holds no friend, of the table."""
+    num = yaml.safe_load(open(P.ROOT / "numerology.yaml", encoding="utf-8"))
+    for m in range(1, 10):
+        rel, mu = num["relations"][m], num["mulank"][m]
+        assert not set(mu.get("compatible", [])) & set(rel["enemy"]), m
+        assert not set(mu.get("careful_with", [])) & set(rel["friend"]), m
+
+
+def test_no_atom_holds_both_poles_of_one_axis():
+    """Within one factor's lines no axis is claimed on both sides (that would be a self-contradiction)."""
+    R = P.rules()
+    for layer, keys in (("lagna", P.SIGNS), ("moon", P.SIGNS), ("mulank", range(1, 10))):
+        for k in keys:
+            poles = {}
+            for a in R[layer][k]:
+                for x in a.get("x", []):
+                    ax, pole = x.split(".")
+                    poles.setdefault(ax, set()).add(pole)
+            assert all(len(v) == 1 for v in poles.values()), (layer, k, poles)
