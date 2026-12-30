@@ -90,7 +90,9 @@ tapdp 304.8 423; adb shell input text "1992"; hide_kb
 tapdp 75.3 521; adb shell input text "4"; hide_kb
 tapdp 189.9 521; adb shell input text "20"; hide_kb
 tapdp 346.7 521
-tapdp 205.5 637; adb shell input text "Udupi"; hide_kb
+tapdp 205.5 637; adb shell input text "Udupi"
+# the town box sits low, so the page slides up above the keyboard: close it with Back, not a tap
+sleep 1; if kb_shown; then adb shell input keyevent 4; sleep 2; else hide_kb; fi
 shot B_birth_filled; log "B_birth_filled taken"
 tapdp 205.5 774 3
 for i in $(seq 1 40); do adb logcat -d | grep -q "'Today' ready" && break; sleep 2; done
