@@ -151,3 +151,14 @@ def test_no_atom_holds_both_poles_of_one_axis():
                     ax, pole = x.split(".")
                     poles.setdefault(ax, set()).add(pole)
             assert all(len(v) == 1 for v in poles.values()), (layer, k, poles)
+
+
+def test_quick_reading_without_a_rising_sign_uses_only_mulank_and_moon():
+    from datetime import date
+    for m in range(1, 10):
+        for mo in P.SIGNS:
+            r = P.build(m, mo, None)
+            lines = [x for k in ANGLES for x in r["angles"][k]]
+            assert lines and r["inputs"]["lagna"] is None
+            assert all(x["factor"] != "lagna" and "rising" not in x["text"] for x in lines), (m, mo)
+    assert P.quick(date(1990, 3, 18), "Gemini", "Libra")["angles"] == P.build(9, "Gemini", "Libra")["angles"]

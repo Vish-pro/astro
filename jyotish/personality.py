@@ -100,14 +100,20 @@ def _atoms(factor: str, key, R: dict) -> list[dict]:
     return out
 
 
-def _pair_lines(mulank: int, moon: str, lagna: str, R: dict) -> list[dict]:
+def _pair_lines(mulank: int, moon: str, lagna: str | None, R: dict) -> list[dict]:
+    """Pair rules. Without a rising sign only the number-against-Moon's-lord rule applies."""
     lines = []
-    ml, ll, mp = SIGN_LORD[SIGNS.index(moon)], SIGN_LORD[SIGNS.index(lagna)], MULANK_PLANET[mulank]
+    ml, mp = SIGN_LORD[SIGNS.index(moon)], MULANK_PLANET[mulank]
+    ll = SIGN_LORD[SIGNS.index(lagna)] if lagna else None
     kw = R["planet_kw"]
 
     def add(angle, text, who, src, score):
         lines.append({"id": f"pair:{len(lines)}", "factor": "pair", "angle": angle, "text": text, "axes": [],
                       "from": who, "source": [R["sources"][s] for s in src], "kind": "pair", "score": score})
+
+    if lagna is None:
+        _number_with(mulank, mp, "moon", ml, R, add)
+        return lines
 
     # all three rulers the same planet
     if mp == ml == ll:
@@ -132,17 +138,8 @@ def _pair_lines(mulank: int, moon: str, lagna: str, R: dict) -> list[dict]:
     add("core", t, ["Moon", "rising sign"], ["BPHS3"], s)
 
     # number against each lord
-    N = R["number_with"]
     for side, lord in (("moon", ml), ("lagna", ll)):
-        n = R["planet_number"][lord]
-        if n == mulank:
-            t, s = N["same"].format(m=mulank, p=lord, what=N["what"][side], kw=kw[lord]), 4
-        else:
-            rel = number_relation(mulank, n)
-            t = N[rel].format(m=mulank, mp=mp, n=n, p=lord, what=N["what"][side], side=N["side"][side])
-            s = {"friend": 2.5, "neutral": 1, "enemy": 3}[rel]
-        add("work" if side == "lagna" else "mind", t, ["number", "Moon" if side == "moon" else "rising sign"],
-            ["NUMREL"], s)
+        _number_with(mulank, mp, side, lord, R, add)
 
     # Moon's house from lagna
     h = (SIGNS.index(moon) - SIGNS.index(lagna)) % 12 + 1
@@ -163,16 +160,31 @@ def _pair_lines(mulank: int, moon: str, lagna: str, R: dict) -> list[dict]:
     return lines
 
 
+def _number_with(mulank: int, mp: str, side: str, lord: str, R: dict, add) -> None:
+    N, kw = R["number_with"], R["planet_kw"]
+    n = R["planet_number"][lord]
+    if n == mulank:
+        t, s = N["same"].format(m=mulank, p=lord, what=N["what"][side], kw=kw[lord]), 4
+    else:
+        rel = number_relation(mulank, n)
+        t = N[rel].format(m=mulank, mp=mp, n=n, p=lord, what=N["what"][side], side=N["side"][side])
+        s = {"friend": 2.5, "neutral": 1, "enemy": 3}[rel]
+    add("work" if side == "lagna" else "mind", t, ["number", "Moon" if side == "moon" else "rising sign"],
+        ["NUMREL"], s)
+
+
 # ------------------------------------------------------------------------- combiner
 
-def build(mulank: int, moon: str, lagna: str, per_angle: int | None = None) -> dict:
-    """The personality for one mix. Signs are names as in constants.SIGNS."""
-    if mulank not in range(1, 10) or moon not in SIGNS or lagna not in SIGNS:
+def build(mulank: int, moon: str, lagna: str | None, per_angle: int | None = None) -> dict:
+    """The personality for one mix. Signs are names as in constants.SIGNS.
+    lagna=None reads Mulank and Moon sign alone (the quick page, when the rising sign isn't known)."""
+    if mulank not in range(1, 10) or moon not in SIGNS or (lagna is not None and lagna not in SIGNS):
         raise ValueError(f"bad inputs: mulank {mulank}, Moon {moon}, lagna {lagna}")
     R = rules()
     keep = per_angle or R["per_angle"]
     keys = {"lagna": lagna, "moon": moon, "mulank": mulank}
-    atoms = [a for f in FACTORS for a in _atoms(f, keys[f], R)]
+    factors = FACTORS if lagna else FACTORS[1:]
+    atoms = [a for f in factors for a in _atoms(f, keys[f], R)]
 
     # which pole each factor holds on each axis
     poles: dict[str, dict[str, set[str]]] = {}
@@ -214,7 +226,7 @@ def build(mulank: int, moon: str, lagna: str, per_angle: int | None = None) -> d
     # Lines pulled from the lagna report, numerology page and Moon chart (own=True) are the app's
     # own words elsewhere, so they stay as they are and the blend spells out the other side.
     # A factor's line in its home angle stays too (the angle says which part of the person it is).
-    home = {f: R["layers"][f]["home"] for f in FACTORS}
+    home = {f: R["layers"][f]["home"] for f in factors}
     shown = [a for a in atoms if a["own"] or a["angle"] in home[a["factor"]]
              or not ({ax for ax, _ in a["axes"]} & clash_axes)]
 
@@ -227,11 +239,12 @@ def build(mulank: int, moon: str, lagna: str, per_angle: int | None = None) -> d
         seen.add(it["text"])
         angles[it["angle"]].append(it)
     # the lagna report's own personality line always leads the core angle
-    lead = resolve(f"report:lagna.{lagna}.personality")
-    core = angles["core"]
-    core.sort(key=lambda x: (x["text"] != lead, -x["score"]))
+    if lagna:
+        lead = resolve(f"report:lagna.{lagna}.personality")
+        angles["core"].sort(key=lambda x: (x["text"] != lead, -x["score"]))
     out = {k: [_public(x) for x in v[:keep if k != "core" else keep + 1]] for k, v in angles.items()}
-    mp, ml, ll = MULANK_PLANET[mulank], SIGN_LORD[SIGNS.index(moon)], SIGN_LORD[SIGNS.index(lagna)]
+    mp, ml = MULANK_PLANET[mulank], SIGN_LORD[SIGNS.index(moon)]
+    ll = SIGN_LORD[SIGNS.index(lagna)] if lagna else None
     return {"inputs": {"mulank": mulank, "mulank_planet": mp, "moon_sign": moon, "moon_lord": ml,
                        "lagna": lagna, "lagna_lord": ll},
             "angles": out, "agreements": [_public(x) for x in agreements], "blends": [_public(x) for x in blends],
@@ -271,7 +284,7 @@ def _public(x: dict) -> dict:
 
 
 def _text(angles: dict, R: dict, mulank: int, moon: str, lagna: str) -> str:
-    lines = [f"Mulank {mulank}, Moon in {moon}, {lagna} rising."]
+    lines = [f"Mulank {mulank}, Moon in {moon}" + (f", {lagna} rising." if lagna else ".")]
     for k, title in R["angles"].items():
         if angles[k]:
             lines.append(f"\n{title}")
@@ -280,6 +293,11 @@ def _text(angles: dict, R: dict, mulank: int, moon: str, lagna: str) -> str:
 
 
 # ------------------------------------------------------------------------- entry points
+
+def quick(born: date, moon: str, lagna: str | None = None, per_angle: int | None = None) -> dict:
+    """The quick page: date of birth (for the Mulank) and Moon sign, rising sign if known."""
+    return build(mulank_of(born), moon, lagna, per_angle)
+
 
 def for_chart(chart, born: date, per_angle: int | None = None) -> dict:
     """Same lagna and Moon sign as the lagna report uses; mulank from the local birth date."""

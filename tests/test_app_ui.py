@@ -296,3 +296,53 @@ def test_new_report_pages_render(app):
         app.show_charts(code)
         t = page_text(app)
         assert "what it's used for" in t, code
+
+
+def test_personality_under_the_lagna_chart_matches_the_engine(app):
+    from jyotish import personality
+    app.open_root(app.show_charts)
+    press(app, "D1")
+    t = page_text(app)
+    assert "Your personality from this chart" in t and "went wrong" not in t
+    r = personality.for_chart(app.person.chart, app.person.born)
+    for k, lines in r["angles"].items():
+        for ln in lines:
+            assert ("• " + ln["text"]) in t, (k, ln["text"])
+    press(app, "D9")
+    assert "Your personality from this chart" not in page_text(app)  # only under the lagna chart
+
+
+def test_quick_personality_stands_alone(app):
+    from jyotish import personality
+    app.open_root(app.show_quick_personality)
+    assert title(app) == "Quick personality" and app.bar_btn.icon == "menu"
+    app.qp.update(born=None, moon=None, lagna=None, result=None)
+    app.show_quick_personality()
+    app.q_date.dd.text, app.q_date.mm.text, app.q_date.yy.text = "18", "03", "1990"
+    press(app, "Show my traits")
+    assert "Moon sign" in app.q_err.text  # nothing is guessed
+    press(app, "Mithuna (Gemini)", root=app.q_pick["moon"])
+    press(app, "Show my traits")
+    t = page_text(app)
+    assert "Mulank 9 (Mars) · Moon in Gemini" in t and "Add your rising sign" in t
+    for ln in personality.quick(date(1990, 3, 18), "Gemini")["angles"]["mind"]:
+        assert ("• " + ln["text"]) in t
+    tiles = tappables(app.col)
+    press(app, "Tula (Libra)", root=app.q_pick["lagna"])
+    press(app, "Show my traits")
+    t = page_text(app)
+    assert "Libra rising" in t and "Add your rising sign" not in t
+    want = personality.build(9, "Gemini", "Libra")
+    assert ("• " + want["angles"]["core"][0]["text"]) in t
+    press(app, "Don't know", root=app.q_pick["lagna"])
+    press(app, "Show my traits")
+    assert "Libra rising" not in page_text(app)
+    assert tiles
+
+
+def test_quick_personality_from_the_first_screen_needs_no_chart(app):
+    app.stack = [app.show_birth]
+    app.show_birth()
+    press(app, "Quick personality")
+    assert title(app) == "Quick personality" and app.bar_btn.icon == "back"
+    assert app._on_key(None, 27) is True and title(app) == "Astro"

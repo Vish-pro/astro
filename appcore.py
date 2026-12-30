@@ -621,6 +621,29 @@ def lagna_report_view(person: Person) -> dict:
     return report.lagna_report(person.chart)
 
 
+def personality_view(person: Person) -> dict:
+    """Mulank x Moon sign x rising sign from this chart (same signs as the lagna report)."""
+    from jyotish import personality
+    return personality.for_chart(person.chart, person.born)
+
+
+def personality_quick_view(born: date, moon: str, lagna: str | None = None) -> dict:
+    """The quick page: date of birth and Moon sign, rising sign if known; no chart is built."""
+    from jyotish import personality
+    return personality.quick(born, moon, lagna)
+
+
+def personality_angles() -> dict[str, str]:
+    from jyotish import personality
+    return personality.rules()["angles"]
+
+
+def sign_names() -> list[tuple[str, str]]:
+    """(English, Sanskrit) for the 12 signs, in order."""
+    from jyotish.constants import SIGNS, SIGNS_SA
+    return list(zip(SIGNS, SIGNS_SA))
+
+
 def doshas_view(person: Person) -> list[dict]:
     from jyotish import report
     return report.doshas(person.chart, datetime.now(person.tz))

@@ -356,7 +356,7 @@ class AstroApp(App):
             return True
         if self.busy:
             return True  # ignore while working, instead of closing the app
-        if self.person and len(self.stack) == 2:
+        if self.person and len(self.stack) == 2 and getattr(self.stack[-1], "origin", self.stack[-1]) == self.show_home:
             # On home: a second press within two seconds leaves the app, so one stray press doesn't.
             now = Clock.get_time()
             if now - getattr(self, "_last_back", -10) < 2:
@@ -489,7 +489,8 @@ class AstroApp(App):
         return [
             ("For you", [("Home", "home", self.show_home), ("Ask a question", "chat", self.show_topics),
                          ("Type your own question", "pencil", self.show_free_text),
-                         ("Recent answers", "history", self.show_recent)]),
+                         ("Recent answers", "history", self.show_recent),
+                         ("Quick personality (no chart)", "sparkle", self.show_quick_personality)]),
             ("Timeline", [(f"{y}: card by card", "calendar-star", lambda: self.show_year(y)),
                           (f"{y + 1}: card by card", "calendar-star", lambda: self.show_year(y + 1)),
                           ("Next 3 months", "calendar-range", self.show_months),
@@ -555,6 +556,8 @@ class AstroApp(App):
                             "unless you tick the box below." if profiles.SHEET_URL else
                             "Kept on this phone so you can pick them next time. Nothing is sent anywhere.",
                             size=14, color=T.rgba(T.WHITE, 0.85)))
+        self.add(Tile("Quick personality", lambda: self.go(self.show_quick_personality), icon="sparkle",
+                      sub="From date of birth and Moon sign. No birth time or town needed."))
         if self.store.items:
             self.section("Saved people", "account")
             for p in self.store.items[:8]:
@@ -1310,6 +1313,13 @@ class AstroApp(App):
                                  icon="shield", height=44, size=14))
             card.add_widget(Pill("Yogas in your chart", lambda: self.go(self.show_yogas), icon="shooting-star",
                                  height=44, size=14))
+            key = ("personality", pr.born, pr.time_hm, pr.place.name)
+            if key not in self.cache:
+                self.cache[key] = appcore.personality_view(pr)
+            self.section("Your personality from this chart", "sparkle")
+            self.add(Txt("Your Mulank, Moon sign and rising sign read together, from the chart above. The same "
+                         "reading as the Quick personality page.", size=12, color=T.FAINT))
+            self._personality_cards(self.cache[key])
             return
         key = ("varga", code)
         if key not in self.cache:
@@ -1322,6 +1332,100 @@ class AstroApp(App):
         for line in v["lines"]:
             card.add_widget(Txt("• " + line, size=13))
         card.add_widget(Txt(v["source"], size=11, color=T.FAINT))
+
+    # ---------------------------------------------------------------- personality (Mulank x Moon x rising)
+    def show_quick_personality(self):
+        """Stands alone: needs only the date of birth and the Moon sign (rising sign if known)."""
+        # From the side menu it is a top-level page (menu button); from the birth page, Back returns there.
+        self.header("Quick personality", root=self.stack[:2] == [self.show_birth, self.show_home])
+        st = self.__dict__.setdefault("qp", {"born": None, "moon": None, "lagna": None})
+        hero = self.add(Card(fill=T.ACCENT))
+        hero.add_widget(Txt("Personality from three numbers", size=22, bold=True, color=T.WHITE))
+        hero.add_widget(Txt("Your Mulank (from the day you were born), your Moon sign (rashi) and, if you know it, "
+                            "your rising sign (the sign in the 1st house). No birth time or town is needed.",
+                            size=14, color=T.rgba(T.WHITE, 0.85)))
+        card = self.add(Card(spacing=dp(10)))
+        card.add_widget(Txt("Date of birth", size=14, bold=True, color=T.MUTED))
+        self.q_date = DateBoxes("date of birth")
+        if st["born"]:
+            self.q_date.set(st["born"])
+        self.q_date._echo()
+        card.add_widget(self.q_date)
+        card.add_widget(Txt("Moon sign (rashi)", size=14, bold=True, color=T.MUTED))
+        card.add_widget(self._sign_picker("moon"))
+        card.add_widget(Txt("Rising sign, sign in the 1st house (optional)", size=14, bold=True, color=T.MUTED))
+        card.add_widget(self._sign_picker("lagna", none_label="Don't know"))
+        self.q_err = Txt("", color=T.TONE["hard"])
+        card.add_widget(self.q_err)
+        card.add_widget(Pill("Show my traits", self._quick_personality_go, primary=True))
+        self.q_out = self.add(Col(spacing=dp(16)))
+        if st.get("result"):
+            self._personality_cards(st["result"], into=self.q_out)
+
+    def _sign_picker(self, which, none_label=None):
+        st = self.qp
+        opts = [(en, f"{sa} ({en})") for en, sa in appcore.sign_names()]
+        if none_label:
+            opts.append((None, none_label))
+        group = []
+
+        def pick(val):
+            st[which] = val
+            st["result"] = None
+            for c in group:
+                c.selected = c.val == val
+            self.q_err.text = ""
+
+        for val, text in opts:
+            c = Chip(text, lambda v=val: pick(v), selected=bool(st[which] == val))
+            c.val = val
+            group.append(c)
+        box = chips(group)
+        self.__dict__.setdefault("q_pick", {})[which] = box
+        return box
+
+    def _quick_personality_go(self):
+        st = self.qp
+        try:
+            st["born"] = self.q_date.value()
+        except ValueError as e:
+            self.q_err.text = str(e)
+            return
+        if not st["moon"]:
+            self.q_err.text = "Please pick your Moon sign."
+            return
+        st["result"] = appcore.personality_quick_view(st["born"], st["moon"], st["lagna"])
+        self.q_out.clear_widgets()
+        self._personality_cards(st["result"], into=self.q_out)
+        Clock.schedule_once(lambda *_: self.scroll.scroll_to(self.q_out, padding=dp(10)), 0.15)  # show the answer
+        Logger.info(f"Astro: quick personality {st['moon']} {st['lagna']}")
+
+    def _personality_cards(self, r, into=None):
+        """The reading, one card per angle; shared by the quick page and the charts page."""
+        add = into.add_widget if into is not None else self.add
+        i = r["inputs"]
+        head = Card(fill=T.ACCENT, spacing=dp(4))
+        parts = [f"Mulank {i['mulank']} ({i['mulank_planet']})", f"Moon in {i['moon_sign']}"]
+        if i.get("lagna"):
+            parts.append(f"{i['lagna']} rising")
+        head.add_widget(Txt(" · ".join(parts), size=17, bold=True, color=T.WHITE))
+        if not i.get("lagna"):
+            head.add_widget(Txt("Add your rising sign for the full reading, with all three read together.",
+                                size=13, color=T.rgba(T.WHITE, 0.85)))
+        add(head)
+        titles = appcore.personality_angles()
+        icons = {"core": "account", "mind": "moon", "work": "briefcase-outline",
+                 "relationships": "heart-outline", "strengths": "check-circle", "watch_outs": "alert-circle"}
+        for k, lines in r["angles"].items():
+            if not lines:
+                continue
+            c = Card(spacing=dp(8))
+            c.add_widget(Row(Icon(icons.get(k, "sparkle"), size=20, color=T.ACCENT, box=dp(26)),
+                             Txt(titles[k], size=17, bold=True), height=dp(30)))
+            for ln in lines:
+                c.add_widget(Txt("• " + ln["text"], size=14))
+            add(c)
+        add(Txt(r["note"], size=11, color=T.FAINT))
 
     # ---------------------------------------------------------------- lagna report, doshas, yogas
     def show_lagna_report(self):
