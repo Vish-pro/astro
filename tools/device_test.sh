@@ -41,7 +41,7 @@ read -r W H < <(adb shell wm size | tail -1 | sed -E 's/.*: ([0-9]+)x([0-9]+).*/
 echo "screen ${W}x${H}; density $(adb shell wm density | tail -1)"
 adb shell dumpsys input_method | grep -iE "shown|mCurFocusedWindow|mServedView" | head -5
 found=""
-for pct in 22 24 26 28 30 32 34 36 38 40 42 44; do
+for pct in 36 38 40 42 44 46 48 50; do
   y=$((H * pct / 100))
   adb shell input tap $((W / 2)) "$y"
   sleep 3
@@ -72,7 +72,8 @@ adb shell pidof "$PKG" >/dev/null || { echo "FAIL: app closed during the test"; 
 echo "keyboard test passed"
 
 # ---- A tour as a person would use it, for screenshots (made-up details) ----
-# Positions are in dp from the top-left of the app, as laid out on a 411 dp wide phone.
+# Positions are in dp from the top-left of the app, as laid out on a 411 dp wide phone
+# (measured with the app's own layout; the Quick personality tile sits above the form).
 D=$(adb shell wm density | tail -1 | sed -E 's/.*: ([0-9]+).*/\1/')
 TOP=$((24 * D / 160))   # status bar
 tapdp() { adb shell input tap "$(awk -v v="$1" -v d="$D" 'BEGIN{printf "%d", v*d/160}')" \
@@ -82,16 +83,16 @@ adb shell am force-stop "$PKG"; adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 for i in $(seq 1 60); do adb logcat -d -s python:I | grep -q "Start application main loop" && break; sleep 2; done
 sleep 5
-tapdp 205.5 239; adb shell input text "Test"; sleep 1; shot A_birth_keyboard_open; hide_kb
-tapdp 80.7 330; adb shell input text "14"; hide_kb
-tapdp 180 330; adb shell input text "03"; hide_kb
-tapdp 304.8 330; adb shell input text "1992"; hide_kb
-tapdp 75.3 429; adb shell input text "4"; hide_kb
-tapdp 189.9 429; adb shell input text "20"; hide_kb
-tapdp 346.3 429
-tapdp 205.5 546; adb shell input text "Udupi"; hide_kb
+tapdp 205.5 332.5; adb shell input text "Test"; sleep 1; shot A_birth_keyboard_open; hide_kb
+tapdp 80.7 423; adb shell input text "14"; hide_kb
+tapdp 180 423; adb shell input text "03"; hide_kb
+tapdp 304.8 423; adb shell input text "1992"; hide_kb
+tapdp 75.3 521; adb shell input text "4"; hide_kb
+tapdp 189.9 521; adb shell input text "20"; hide_kb
+tapdp 346.7 521
+tapdp 205.5 637; adb shell input text "Udupi"; hide_kb
 shot B_birth_filled; log "B_birth_filled taken"
-tapdp 205.5 683 3
+tapdp 205.5 774 3
 for i in $(seq 1 40); do adb logcat -d | grep -q "'Today' ready" && break; sleep 2; done
 log "home ready after about $((i * 2)) s"
 sleep 4
@@ -100,7 +101,7 @@ tapdp 34 32 1.5
 shot D_side_menu; log "D_side_menu taken"
 sleep 3; shot D2_side_menu_later
 echo "--- taps so far ---"; adb logcat -d | grep -E "\[Astro" | tail -n 15
-tapdp 165 491 3
+tapdp 165 555 3
 for i in $(seq 1 60); do adb logcat -d | grep -q "card by card' ready" && break; sleep 2; done
 log "year page ready after about $((i * 2)) s"
 for i in $(seq 1 30); do adb logcat -d | grep -q "all cards drawn" && break; sleep 2; done
@@ -114,16 +115,18 @@ shot G_year_cards_more
 adb shell input keyevent 4; sleep 4
 shot H_back_goes_home; log "H_back_goes_home taken"
 tapdp 34 32 4
-tapdp 165 792 8
+tapdp 165 855 8
 shot I_birth_chart; log "I_birth_chart taken"
 log "double tap: open the menu, then two quick taps on Ask a question"
 tapdp 34 32 3
-X=$(awk -v d="$D" 'BEGIN{printf "%d", 165*d/160}'); Y=$(awk -v d="$D" 'BEGIN{printf "%d", 254*d/160}')
+X=$(awk -v d="$D" 'BEGIN{printf "%d", 165*d/160}'); Y=$(awk -v d="$D" 'BEGIN{printf "%d", 255*d/160}')
 adb shell "input tap $X $Y; input tap $X $Y"   # about half a second apart, as a hurried second tap
 sleep 5
 shot J_after_double_tap; log "J_after_double_tap taken"
 echo "--- double tap result (one page should open, repeats ignored) ---"
 adb logcat -d | grep -E "\[Astro" | tail -n 10
+echo "--- page timings (tap, then ready) ---"
+adb logcat -d | grep -E "\[Astro" | grep -E "ready|page '|pages ready|prepared|tap at" | tail -n 40
 echo "--- app steps (Kivy log file) ---"
 adb shell run-as "$PKG" sh -c 'cat files/app/.kivy/logs/*.txt' 2>&1 | grep -E "\[Astro|Error|Traceback" | tail -n 60
 echo "--- app steps (logcat) ---"

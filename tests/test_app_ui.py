@@ -367,7 +367,8 @@ def test_pages_worked_out_ahead_open_without_the_engine(app, monkeypatch):
     year = main.datetime.now(pr.tz).year
     for show in (app.show_home, app.show_today, app.show_dasha, app.show_months, app.show_lagna_report,
                  app.show_doshas, app.show_yogas, app.show_panchang, app.show_numerology,
-                 lambda: app.show_year(year), lambda: app.show_year(year + 1)):
+                 lambda: app.show_year(year), lambda: app.show_year(year + 1), lambda: app.show_year(year + 2)
+                 if main.datetime.now(pr.tz).month >= 11 else app.show_home):
         app.busy = False
         show()
         assert "worked out again" not in page_text(app) and "went wrong" not in page_text(app)

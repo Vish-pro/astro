@@ -270,20 +270,21 @@ class AstroApp(App):
     def page_jobs(self, pr):
         """Every page's engine work for one person, under the same keys the pages look up."""
         d = date.today()
-        y = datetime.now(pr.tz).year
+        now = datetime.now(pr.tz)
+        first = now.year + (1 if now.month >= 11 else 0)  # the years the menu and home page offer
+        years = sorted({now.year, first, first + 1})
         jobs = [(("page", "home", d), lambda: appcore.home_view(pr)),
                 (("page", "today", d), lambda: appcore.day_view(pr)),
                 (("page", "dasha", d), lambda: appcore.dasha_view(pr)),
-                (("page", "months", d), lambda: self._months_work(pr)),
-                (("year", y, True), lambda: appcore.transit_cards(pr, date(y, 1, 1), date(y + 1, 1, 1), True)),
-                (("year", y + 1, True),
-                 lambda: appcore.transit_cards(pr, date(y + 1, 1, 1), date(y + 2, 1, 1), True)),
-                (("page", "lagna", d), lambda: appcore.lagna_report_view(pr)),
-                (("personality", pr.born, pr.time_hm, pr.place.name), lambda: appcore.personality_view(pr)),
-                (("page", "doshas", d), lambda: appcore.doshas_view(pr)),
-                (("page", "yogas", d), lambda: appcore.yogas_view(pr)),
-                (("page", "panchang", d), lambda: appcore.panchang_view(pr)),
-                (("page", "numerology", d), lambda: appcore.numerology_view(pr))]
+                (("page", "months", d), lambda: self._months_work(pr))]
+        jobs += [(("year", y, True), lambda y=y: appcore.transit_cards(pr, date(y, 1, 1), date(y + 1, 1, 1), True))
+                 for y in years]
+        jobs += [(("page", "lagna", d), lambda: appcore.lagna_report_view(pr)),
+                 (("personality", pr.born, pr.time_hm, pr.place.name), lambda: appcore.personality_view(pr)),
+                 (("page", "doshas", d), lambda: appcore.doshas_view(pr)),
+                 (("page", "yogas", d), lambda: appcore.yogas_view(pr)),
+                 (("page", "panchang", d), lambda: appcore.panchang_view(pr)),
+                 (("page", "numerology", d), lambda: appcore.numerology_view(pr))]
         return jobs
 
     def start_cache(self):
@@ -492,6 +493,7 @@ class AstroApp(App):
                     page.origin = getattr(self.stack[-1], "origin", self.stack[-1])
                     self.stack[-1] = page
                 page()
+                Logger.info(f"Astro: '{title}' ready (worked out earlier)")
                 return
             raw = work
 
