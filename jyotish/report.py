@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from . import rulefile
 from . import aspects, dasha, questions, reading, transits, yogas
 from .constants import COMBUSTION_ORB, EXALTATION, SIGN_LORD, SIGNS
 from .forecast import dignity
@@ -50,7 +51,7 @@ def _o(n: int) -> str:
 
 @lru_cache(maxsize=1)
 def rules() -> dict:
-    return yaml.safe_load(RULES.read_text(encoding="utf-8"))
+    return rulefile.load(RULES)
 
 
 @lru_cache(maxsize=1)

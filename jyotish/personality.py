@@ -16,6 +16,7 @@ from itertools import product
 from pathlib import Path
 
 import yaml
+from . import rulefile
 
 from .constants import NATURAL_FRIENDS, NATURAL_NEUTRALS, SIGN_LORD, SIGNS
 
@@ -27,7 +28,7 @@ MULANK_PLANET = {1: "Sun", 2: "Moon", 3: "Jupiter", 4: "Rahu", 5: "Mercury", 6: 
 
 @lru_cache(maxsize=None)
 def _yaml(name: str) -> dict:
-    return yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))
+    return rulefile.load(ROOT / name)
 
 
 def rules() -> dict:

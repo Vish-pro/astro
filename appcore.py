@@ -515,8 +515,8 @@ _GOCHAR: dict = {}
 
 def _gochar_text(house: int, good: bool) -> str:
     if not _GOCHAR:
-        import yaml
-        _GOCHAR.update(yaml.safe_load((forecast.RULES_DIR / "gochar.yaml").read_text(encoding="utf-8")))
+        from jyotish import rulefile
+        _GOCHAR.update(rulefile.load(forecast.RULES_DIR / "gochar.yaml"))
     return ("supports " + _GOCHAR["house_good"][house]) if good else ("brings " + _GOCHAR["house_hard"][house])
 
 

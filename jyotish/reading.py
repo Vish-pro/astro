@@ -11,8 +11,9 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-import yaml
+import yaml  # noqa: F401
 
+from . import rulefile
 from .constants import SIGN_LORD, SIGNS
 from .forecast import dignity
 
@@ -40,7 +41,7 @@ BALADI_SHARE = [0.25, 0.5, 1.0, 0.1, 0.0]
 
 @lru_cache
 def method() -> dict:
-    return yaml.safe_load(RULES.read_text())
+    return rulefile.load(RULES)
 
 
 def degree_state(sign: int, deg: float) -> dict:

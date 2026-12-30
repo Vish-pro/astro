@@ -346,3 +346,31 @@ def test_quick_personality_from_the_first_screen_needs_no_chart(app):
     press(app, "Quick personality")
     assert title(app) == "Quick personality" and app.bar_btn.icon == "back"
     assert app._on_key(None, 27) is True and title(app) == "Astro"
+
+
+def test_pages_worked_out_ahead_open_without_the_engine(app, monkeypatch):
+    """What start-up works out ahead sits under the keys the pages look up, so they open at once."""
+    if app.person is None:
+        fill_birth(app, ampm="PM", town="Udupi")
+        press(app, "Continue")
+    pr = app.person
+    app.cache = cache = {}
+    app._fill_cache(pr, cache, main.pagecache.signature(pr))
+    assert len(cache) == len(app.page_jobs(pr))
+    assert any(Path(os.environ["ASTRO_DATA"], "pagecache").glob("*.pickle"))
+
+    def boom(*a, **k):
+        raise AssertionError("worked out again")
+    for name in ("home_view", "day_view", "dasha_view", "transit_cards", "lagna_report_view", "doshas_view",
+                 "yogas_view", "panchang_view", "numerology_view", "personality_view"):
+        monkeypatch.setattr(appcore, name, boom)
+    year = main.datetime.now(pr.tz).year
+    for show in (app.show_home, app.show_today, app.show_dasha, app.show_months, app.show_lagna_report,
+                 app.show_doshas, app.show_yogas, app.show_panchang, app.show_numerology,
+                 lambda: app.show_year(year), lambda: app.show_year(year + 1)):
+        app.busy = False
+        show()
+        assert "worked out again" not in page_text(app) and "went wrong" not in page_text(app)
+    # a fresh start reads them back from the phone
+    app.start_cache()
+    assert len(app.cache) == len(cache)

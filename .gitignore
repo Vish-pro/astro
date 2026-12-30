@@ -14,3 +14,5 @@ bin/
 __pycache__/
 .pytest_cache/
 *.pyc
+rules/_parsed/
+data/places.sqlite

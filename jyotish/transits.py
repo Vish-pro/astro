@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from . import core
+from . import core, ephem_table
 from .constants import COMBUSTION_ORB, COMBUSTION_ORB_RETRO, NAKSHATRAS, PLANETS, SIGNS
 
 SLOW_FIRST = ["Saturn", "Rahu", "Ketu", "Jupiter", "Mars", "Sun", "Venus", "Mercury"]
@@ -53,6 +53,8 @@ def scan(jd0: float, jd1: float, s: core.Settings = core.DEFAULT, planets=None,
     planets = list(planets or [p for p in PLANETS if p != "Moon"])
     if include_moon and "Moon" not in planets:
         planets.append("Moon")
+    if not nakshatras and "Moon" not in planets and ephem_table.covers(jd0, jd1, s):
+        return ephem_table.events(jd0, jd1, planets)  # worked out once at build time
     events: list[Event] = []
     for p in planets:
         step = STEP[p]
@@ -92,6 +94,10 @@ def ingress_list(jd0: float, jd1: float, planet: str, s: core.Settings = core.DE
 
 def stay_window(jd: float, planet: str, s: core.Settings = core.DEFAULT, max_days: float = 7000) -> tuple[float, float]:
     """When the planet entered its current sign and when it leaves (handles retro re-entry as a new stay)."""
+    if planet != "Moon" and ephem_table.covers(jd - max_days, jd + max_days, s):
+        a, b = ephem_table.stay(planet, jd)
+        if a is not None and b is not None:
+            return a, b
     step = STEP[planet] * 4
     sign = lambda t: core.planet(t, planet, s).sign
     here = sign(jd)

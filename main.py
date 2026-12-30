@@ -31,6 +31,7 @@ from kivy.uix.stacklayout import StackLayout
 from kivy.uix.widget import Widget
 
 import appcore
+import pagecache
 import profiles
 from jyotish import places as _places
 from ui import theme as T
@@ -38,7 +39,7 @@ from ui.chart import ChartView
 from ui.widgets import (Bar, Card, CheckRow, Cell, Chip, Col, Dot, Field, Icon, IconTap, Pill, Ring, Row, Segmented,
                         Stepper, Tile, Txt, Well)
 
-APP_VERSION = "0.23"
+APP_VERSION = "0.24"
 TOPIC_ICON = {"career": "briefcase-outline", "business": "chart-timeline", "money": "cash", "property": "pin",
               "marriage": "heart-outline", "relationship": "heart-outline", "children": "cake",
               "education": "report", "travel": "airplane", "legal": "shield", "family": "home",
@@ -256,9 +257,90 @@ class AstroApp(App):
         main.add_widget(self.scroll)
         self.root_widget.add_widget(main)
         self._build_drawer()
-        threading.Thread(target=appcore.warm_up, daemon=True).start()
+        if not self.sync:
+            threading.Thread(target=self._prepare_last_person, daemon=True).start()
         self.go(self.show_birth)
         return self.root_widget
+
+    # ---------------------------------------------------------------- pages worked out ahead
+    @property
+    def data_dir(self):
+        return os.environ.get("ASTRO_DATA") or self.user_data_dir
+
+    def page_jobs(self, pr):
+        """Every page's engine work for one person, under the same keys the pages look up."""
+        d = date.today()
+        y = datetime.now(pr.tz).year
+        jobs = [(("page", "home", d), lambda: appcore.home_view(pr)),
+                (("page", "today", d), lambda: appcore.day_view(pr)),
+                (("page", "dasha", d), lambda: appcore.dasha_view(pr)),
+                (("page", "months", d), lambda: self._months_work(pr)),
+                (("year", y, True), lambda: appcore.transit_cards(pr, date(y, 1, 1), date(y + 1, 1, 1), True)),
+                (("year", y + 1, True),
+                 lambda: appcore.transit_cards(pr, date(y + 1, 1, 1), date(y + 2, 1, 1), True)),
+                (("page", "lagna", d), lambda: appcore.lagna_report_view(pr)),
+                (("personality", pr.born, pr.time_hm, pr.place.name), lambda: appcore.personality_view(pr)),
+                (("page", "doshas", d), lambda: appcore.doshas_view(pr)),
+                (("page", "yogas", d), lambda: appcore.yogas_view(pr)),
+                (("page", "panchang", d), lambda: appcore.panchang_view(pr)),
+                (("page", "numerology", d), lambda: appcore.numerology_view(pr))]
+        return jobs
+
+    def start_cache(self):
+        """Read this person's saved pages, then work out the missing ones in the background and save
+        them, so later taps open at once (the pages a person has seen before open at once next time too)."""
+        pr = self.person
+        self.cache = {}
+        if pr is None:
+            return
+        sig = pagecache.signature(pr)
+        self.cache = cache = pagecache.load(self.data_dir, sig, APP_VERSION)
+        if self.sync:
+            return
+        threading.Thread(target=self._fill_cache, args=(pr, cache, sig), daemon=True).start()
+
+    def _fill_cache(self, pr, cache, sig):
+        t0, done = time.monotonic(), 0
+        for key, work in self.page_jobs(pr):
+            if self.person is not pr or self.cache is not cache:
+                return  # someone else was picked meanwhile
+            if key in cache:
+                continue
+            try:
+                cache.setdefault(key, work())
+                done += 1
+            except Exception:
+                Logger.warning("Astro: could not work out a page ahead:\n" + traceback.format_exc(limit=2))
+            time.sleep(0.01)  # let the screen draw between pages
+        pagecache.save(self.data_dir, sig, APP_VERSION, cache)
+        Logger.info(f"Astro: pages ready ahead ({done} worked out) in {time.monotonic() - t0:.2f} s")
+
+    def _prepare_last_person(self):
+        """At start-up, work out the pages of the person used last, so picking them opens at once."""
+        appcore.warm_up()
+        if not self.store.items or self.person is not None:
+            return
+        p = self.store.items[0]
+        try:
+            hit = _places.PlaceHit(p.place, p.lat, p.lon, p.tz, p.country, p.admin1, 0)
+            pr = appcore.make_person(date.fromisoformat(p.born), p.time_hm, hit, p.name)
+        except Exception:
+            return
+        sig = pagecache.signature(pr)
+        cache = pagecache.load(self.data_dir, sig, APP_VERSION)
+        t0, done = time.monotonic(), 0
+        for key, work in self.page_jobs(pr):
+            if self.person is not None:
+                break  # they picked someone; start_cache takes over
+            if key not in cache:
+                try:
+                    cache[key] = work()
+                    done += 1
+                except Exception:
+                    pass
+                time.sleep(0.01)
+        pagecache.save(self.data_dir, sig, APP_VERSION, cache)
+        Logger.info(f"Astro: last person's pages ready ({done} worked out) in {time.monotonic() - t0:.2f} s")
 
     @property
     def page(self):  # app.page.col is the page column
@@ -709,7 +791,8 @@ class AstroApp(App):
         except Exception:
             self._show_err("Could not build the chart:\n" + traceback.format_exc(limit=2))
             return
-        self.event_dates, self.cache = {}, {}
+        self.event_dates = {}
+        self.start_cache()
         try:
             if getattr(self, "editing", None):
                 old = next((x for x in self.store.items if x.key == self.editing), None)
@@ -765,7 +848,8 @@ class AstroApp(App):
             return
         self.picked_place = hit
         self.store.add(p)
-        self.event_dates, self.cache = {}, {}
+        self.event_dates = {}
+        self.start_cache()
         self.close_people()
         self.close_drawer(animate=False)
         Logger.info("Astro: switched person")
@@ -1083,12 +1167,16 @@ class AstroApp(App):
         self.stack[-1] = lambda: self.show_year(year, big_only)
         self.show_year(year, big_only)
 
-    def show_months(self):
-        pr = self.person
+    @staticmethod
+    def _months_work(pr):
         today = datetime.now(pr.tz).date()
         m = today.month + 3
         end = date(today.year + (m - 1) // 12, (m - 1) % 12 + 1, min(today.day, 28))
-        self.run_bg("Next 3 months", lambda: appcore.transit_cards(pr, today, end, False),
+        return appcore.transit_cards(pr, today, end, False)
+
+    def show_months(self):
+        pr = self.person
+        self.run_bg("Next 3 months", lambda: self._months_work(pr),
                     lambda cards: self._render_cards(cards, None, False), root=True, key="months")
 
     def _render_cards(self, cards, year, big_only):

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from . import rulefile
 from . import aspects, ashtakavarga, core, dasha, panchang, transits
 from .constants import (AREAS, EXALTATION, NAKSHATRAS, OWN_SIGNS, PLANETS, SIGN_LORD, SIGNS,
                         TARA_NAMES)
@@ -22,7 +23,7 @@ RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 
 @lru_cache
 def rules() -> dict:
-    return {p.stem: yaml.safe_load(p.read_text()) for p in RULES_DIR.glob("*.yaml")}
+    return {p.stem: rulefile.load(p) for p in RULES_DIR.glob("*.yaml")}
 
 
 SLOW = {"Jupiter", "Saturn", "Rahu", "Ketu"}

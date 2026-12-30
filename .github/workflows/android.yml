@@ -53,7 +53,12 @@ jobs:
           path: ~/.buildozer
           key: buildozer-${{ hashFiles('buildozer.spec') }}-v1
       - name: Version from run number
-        run: sed -i "s/^version = .*/version = 0.23.${{ github.run_number }}/" buildozer.spec
+        run: sed -i "s/^version = .*/version = 0.24.${{ github.run_number }}/" buildozer.spec
+      - name: Ready-made data (parsed rule files and the town database) so the phone does not build them
+        run: |
+          pip install pyyaml
+          python3 tools/compile_rules.py
+          python3 tools/build_places_db.py
       - name: Sheet address from repository secret (left empty when the secret is not set)
         env:
           SHEET_URL: ${{ secrets.ASTRO_SHEET_URL }}
@@ -140,8 +145,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.23.${{ github.run_number }}
-          name: Astro 0.23.${{ github.run_number }}
+          tag_name: v0.24.${{ github.run_number }}
+          name: Astro 0.24.${{ github.run_number }}
           make_latest: true
           files: astro.apk
           body: |

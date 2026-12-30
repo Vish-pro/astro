@@ -13,7 +13,8 @@ from pathlib import Path
 
 import yaml
 
-from . import core
+from . import rulefile
+from . import core, ephem_table
 
 RULES_PATH = Path(__file__).resolve().parent.parent / "rules" / "scenes.yaml"
 MOVERS = ["Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Rahu", "Ketu"]
@@ -36,7 +37,7 @@ def rules() -> dict:
     try:
         return _RULES
     except NameError:
-        _RULES = yaml.safe_load(RULES_PATH.read_text(encoding="utf-8"))
+        _RULES = rulefile.load(RULES_PATH)
         return _RULES
 
 
@@ -70,6 +71,9 @@ def _refine(t0: datetime, t1: datetime, test, s: core.Settings) -> datetime:
 
 def scan(start: datetime, end: datetime, s: core.Settings = core.DEFAULT):
     """Return (segments, stations). Segments merge retro re-entries into one stay per sign visit."""
+    lo, hi = start - timedelta(days=400), end + timedelta(days=400)
+    if ephem_table.covers(core.jd_ut(lo), core.jd_ut(hi), s):
+        return _scan_table(start, end, lo, hi)
     step = timedelta(hours=12)
     t = start - timedelta(days=400)  # look back so the first segment has its true start
     prev = _state(core.jd_ut(t), s)
@@ -103,6 +107,37 @@ def scan(start: datetime, end: datetime, s: core.Settings = core.DEFAULT):
         segs.append(seg)
     segs = [g for g in segs if g.end > start and g.start < end]
     return segs, stations
+
+
+def _scan_table(start: datetime, end: datetime, lo: datetime, hi: datetime):
+    """scan() read from the shipped sky events, same shape and meaning."""
+    jlo, jhi = core.jd_ut(lo), core.jd_ut(hi)
+    segs: list[Segment] = []
+    stations: list[tuple[str, str, int, datetime]] = []
+    for p in MOVERS:
+        seg = Segment(p, ephem_table.sign_at(p, jlo), lo, lo)
+        retro_start = lo if (p not in ("Sun", "Rahu", "Ketu") and ephem_table.retro_at(p, jlo)) else None
+        evs = [(jd, "ingress", d) for jd, d in ephem_table.ingresses(p, jlo, jhi)]
+        if p not in ("Sun", "Rahu", "Ketu"):
+            evs += [(jd, k, None) for jd, k in ephem_table.stations(p, jlo, jhi)]
+        for jd, kind, d in sorted(evs, key=lambda e: e[0]):
+            when = core.jd_to_utc(jd)
+            if kind == "ingress":
+                seg.end = when
+                segs.append(seg)
+                seg = Segment(p, ephem_table.SIGN_INDEX[d["to"]], when, when)
+            else:
+                retro = kind == "station_retro"
+                stations.append((p, "retro" if retro else "direct", ephem_table.sign_at(p, jd + 1e-6), when))
+                if retro:
+                    retro_start = when
+                elif retro_start is not None:
+                    seg.retro_spans.append((retro_start, when))
+                    retro_start = None
+        seg.end = hi
+        segs.append(seg)
+    stations.sort(key=lambda x: x[3])
+    return [g for g in segs if g.end > start and g.start < end], stations
 
 
 def _house(sign: int, moon_sign: int) -> int:

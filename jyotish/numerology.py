@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import yaml
+from . import rulefile
 
 RULES_PATH = Path(__file__).resolve().parent.parent / "rules" / "numerology.yaml"
 LOSHU = [[4, 9, 2], [3, 5, 7], [8, 1, 6]]
@@ -29,7 +30,7 @@ def numbers(d: date) -> dict:
 
 @lru_cache(maxsize=1)
 def _rules() -> dict:
-    return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8"))
+    return rulefile.load(RULES_PATH)
 
 
 def lucky_ages(mulank: int, upto: int = 70) -> list[int]:

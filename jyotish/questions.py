@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from . import rulefile
 from . import core, kp
 from .constants import SIGN_LORD
 from .forecast import dasha_chain, dignity
@@ -34,7 +35,7 @@ def _o(n: int) -> str:
 @lru_cache(maxsize=1)
 def rules() -> dict:
     """Parsed once; callers must not change it."""
-    return yaml.safe_load(RULES_PATH.read_text(encoding="utf-8"))
+    return rulefile.load(RULES_PATH)
 
 
 def _lord_of(chart, house: int) -> str:
@@ -204,7 +205,7 @@ BAD_MOON = (4, 8, 12)
 @lru_cache(maxsize=1)
 def tree() -> dict:
     """Parsed once; callers must not change it."""
-    return yaml.safe_load(TREE_PATH.read_text(encoding="utf-8"))
+    return rulefile.load(TREE_PATH)
 
 
 def leaves(T: dict | None = None) -> dict[str, dict]:
