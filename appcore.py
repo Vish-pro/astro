@@ -627,10 +627,15 @@ def personality_view(person: Person) -> dict:
     return personality.for_chart(person.chart, person.born)
 
 
-def personality_quick_view(born: date, moon: str, lagna: str | None = None) -> dict:
-    """The quick page: date of birth and Moon sign, rising sign if known; no chart is built."""
+def personality_quick_view(born: date, moon: str, lagna: str | None = None, moon_nak: str | None = None) -> dict:
+    """The quick page: date of birth and Moon sign, rising sign and Moon's nakshatra if known; no chart is built."""
     from jyotish import personality
-    return personality.quick(born, moon, lagna)
+    return personality.quick(born, moon, lagna, moon_nak=moon_nak)
+
+
+def nakshatras_in_sign(sign: str) -> list[str]:
+    from jyotish import body
+    return body.nakshatras_in_sign(sign)
 
 
 def personality_angles() -> dict[str, str]:

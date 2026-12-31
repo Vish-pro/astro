@@ -176,11 +176,17 @@ def _number_with(mulank: int, mp: str, side: str, lord: str, R: dict, add) -> No
 
 # ------------------------------------------------------------------------- combiner
 
-def build(mulank: int, moon: str, lagna: str | None, per_angle: int | None = None) -> dict:
+def build(mulank: int, moon: str, lagna: str | None, per_angle: int | None = None,
+          moon_nak: str | None = None, lagna_nak: str | None = None) -> dict:
     """The personality for one mix. Signs are names as in constants.SIGNS.
     lagna=None reads Mulank and Moon sign alone (the quick page, when the rising sign isn't known)."""
     if mulank not in range(1, 10) or moon not in SIGNS or (lagna is not None and lagna not in SIGNS):
         raise ValueError(f"bad inputs: mulank {mulank}, Moon {moon}, lagna {lagna}")
+    from . import body
+    if moon_nak is not None and moon_nak not in body.nakshatras_in_sign(moon):
+        raise ValueError(f"{moon_nak} does not fall in {moon}")
+    if lagna_nak is not None and (lagna is None or lagna_nak not in body.nakshatras_in_sign(lagna)):
+        raise ValueError(f"{lagna_nak} does not fall in the rising sign {lagna}")
     R = rules()
     keep = per_angle or R["per_angle"]
     keys = {"lagna": lagna, "moon": moon, "mulank": mulank}
@@ -250,6 +256,7 @@ def build(mulank: int, moon: str, lagna: str | None, per_angle: int | None = Non
                        "lagna": lagna, "lagna_lord": ll},
             "angles": out, "agreements": [_public(x) for x in agreements], "blends": [_public(x) for x in blends],
             "text": _text(out, R, mulank, moon, lagna),
+            "body": body.read(moon_nak, lagna_nak, lagna) if moon_nak else None,
             "note": ("Built from rules: the lagna report, the numerology lines from his mulank videos, "
                      "Moon-sign natures and the Moon chart teaching. Guidance for reflection, not certainty.")}
 
@@ -295,14 +302,17 @@ def _text(angles: dict, R: dict, mulank: int, moon: str, lagna: str) -> str:
 
 # ------------------------------------------------------------------------- entry points
 
-def quick(born: date, moon: str, lagna: str | None = None, per_angle: int | None = None) -> dict:
-    """The quick page: date of birth (for the Mulank) and Moon sign, rising sign if known."""
-    return build(mulank_of(born), moon, lagna, per_angle)
+def quick(born: date, moon: str, lagna: str | None = None, per_angle: int | None = None,
+          moon_nak: str | None = None) -> dict:
+    """The quick page: date of birth (for the Mulank) and Moon sign, rising sign and Moon's nakshatra if known."""
+    return build(mulank_of(born), moon, lagna, per_angle, moon_nak=moon_nak)
 
 
 def for_chart(chart, born: date, per_angle: int | None = None) -> dict:
     """Same lagna and Moon sign as the lagna report uses; mulank from the local birth date."""
-    return build(mulank_of(born), SIGNS[chart.moon_sign], SIGNS[chart.lagna_sign], per_angle)
+    from .body import nakshatra_of
+    return build(mulank_of(born), SIGNS[chart.moon_sign], SIGNS[chart.lagna_sign], per_angle,
+                 moon_nak=nakshatra_of(chart.bodies["Moon"].lon), lagna_nak=nakshatra_of(chart.lagna))
 
 
 def matrix():

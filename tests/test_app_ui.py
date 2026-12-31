@@ -375,3 +375,30 @@ def test_pages_worked_out_ahead_open_without_the_engine(app, monkeypatch):
     # a fresh start reads them back from the phone
     app.start_cache()
     assert len(app.cache) == len(cache)
+
+
+def test_body_tendencies_on_both_pages(app):
+    from jyotish import body
+    app.qp.update(born=None, moon=None, lagna=None, moon_nak=None, result=None)
+    app.open_root(app.show_quick_personality)
+    assert "Pick the Moon sign first." in page_text(app)
+    app.q_date.dd.text, app.q_date.mm.text, app.q_date.yy.text = "18", "03", "1990"
+    press(app, "Mithuna (Gemini)", root=app.q_pick["moon"])
+    names = [label_of(w) for w in tappables(app.q_pick["moon_nak"])]
+    assert set(names) == {"Mrigashira", "Ardra", "Punarvasu", "Don't know"}
+    press(app, "Show my traits")
+    assert "Body tendencies" not in page_text(app) and "Pick the Moon's nakshatra too" in page_text(app)
+    press(app, "Ardra", root=app.q_pick["moon_nak"])
+    press(app, "Show my traits")
+    t = page_text(app)
+    assert "Body tendencies" in t
+    for ln in body.read("Ardra")["lines"]:
+        assert ("• " + ln["text"]) in t
+    press(app, "Karka (Cancer)", root=app.q_pick["moon"])  # a new Moon sign clears the old nakshatra
+    assert app.qp["moon_nak"] is None
+    assert {label_of(w) for w in tappables(app.q_pick["moon_nak"])} == {"Punarvasu", "Pushya", "Ashlesha", "Don't know"}
+    app.open_root(app.show_charts)
+    press(app, "D1")
+    t = page_text(app)
+    for ln in body.for_chart(app.person.chart)["lines"]:
+        assert ("• " + ln["text"]) in t

@@ -280,7 +280,7 @@ class AstroApp(App):
         jobs += [(("year", y, True), lambda y=y: appcore.transit_cards(pr, date(y, 1, 1), date(y + 1, 1, 1), True))
                  for y in years]
         jobs += [(("page", "lagna", d), lambda: appcore.lagna_report_view(pr)),
-                 (("personality", pr.born, pr.time_hm, pr.place.name), lambda: appcore.personality_view(pr)),
+                 (("personality+body", pr.born, pr.time_hm, pr.place.name), lambda: appcore.personality_view(pr)),
                  (("page", "doshas", d), lambda: appcore.doshas_view(pr)),
                  (("page", "yogas", d), lambda: appcore.yogas_view(pr)),
                  (("page", "panchang", d), lambda: appcore.panchang_view(pr)),
@@ -1403,7 +1403,7 @@ class AstroApp(App):
                                  icon="shield", height=44, size=14))
             card.add_widget(Pill("Yogas in your chart", lambda: self.go(self.show_yogas), icon="shooting-star",
                                  height=44, size=14))
-            key = ("personality", pr.born, pr.time_hm, pr.place.name)
+            key = ("personality+body", pr.born, pr.time_hm, pr.place.name)
             if key not in self.cache:
                 self.cache[key] = appcore.personality_view(pr)
             self.section("Your personality from this chart", "sparkle")
@@ -1429,6 +1429,7 @@ class AstroApp(App):
         # From the side menu it is a top-level page (menu button); from the birth page, Back returns there.
         self.header("Quick personality", root=self.stack[:2] == [self.show_birth, self.show_home])
         st = self.__dict__.setdefault("qp", {"born": None, "moon": None, "lagna": None})
+        st.setdefault("moon_nak", None)
         hero = self.add(Card(fill=T.ACCENT))
         hero.add_widget(Txt("Personality from three numbers", size=22, bold=True, color=T.WHITE))
         hero.add_widget(Txt("Your Mulank (from the day you were born), your Moon sign (rashi) and, if you know it, "
@@ -1443,6 +1444,10 @@ class AstroApp(App):
         card.add_widget(self.q_date)
         card.add_widget(Txt("Moon sign (rashi)", size=14, bold=True, color=T.MUTED))
         card.add_widget(self._sign_picker("moon"))
+        card.add_widget(Txt("Moon's nakshatra (optional, adds body tendencies)", size=14, bold=True, color=T.MUTED))
+        self.q_nak_box = Col(spacing=dp(4))
+        card.add_widget(self.q_nak_box)
+        self._fill_nak_picker()
         card.add_widget(Txt("Rising sign, sign in the 1st house (optional)", size=14, bold=True, color=T.MUTED))
         card.add_widget(self._sign_picker("lagna", none_label="Don't know"))
         self.q_err = Txt("", color=T.TONE["hard"])
@@ -1465,6 +1470,9 @@ class AstroApp(App):
             for c in group:
                 c.selected = c.val == val
             self.q_err.text = ""
+            if which == "moon":  # the nakshatras on offer follow the Moon sign
+                st["moon_nak"] = None
+                self._fill_nak_picker()
 
         for val, text in opts:
             c = Chip(text, lambda v=val: pick(v), selected=bool(st[which] == val))
@@ -1473,6 +1481,26 @@ class AstroApp(App):
         box = chips(group)
         self.__dict__.setdefault("q_pick", {})[which] = box
         return box
+
+    def _fill_nak_picker(self):
+        st, box = self.qp, self.q_nak_box
+        box.clear_widgets()
+        if not st["moon"]:
+            box.add_widget(Txt("Pick the Moon sign first.", size=13, color=T.FAINT))
+            return
+        group = []
+
+        def pick(val):
+            st["moon_nak"], st["result"] = val, None
+            for c in group:
+                c.selected = c.val == val
+
+        for val in appcore.nakshatras_in_sign(st["moon"]) + [None]:
+            c = Chip(val or "Don't know", lambda v=val: pick(v), selected=bool(st["moon_nak"] == val))
+            c.val = val
+            group.append(c)
+        self.__dict__.setdefault("q_pick", {})["moon_nak"] = chips(group)
+        box.add_widget(self.q_pick["moon_nak"])
 
     def _quick_personality_go(self):
         st = self.qp
@@ -1484,7 +1512,7 @@ class AstroApp(App):
         if not st["moon"]:
             self.q_err.text = "Please pick your Moon sign."
             return
-        st["result"] = appcore.personality_quick_view(st["born"], st["moon"], st["lagna"])
+        st["result"] = appcore.personality_quick_view(st["born"], st["moon"], st["lagna"], st["moon_nak"])
         self.q_out.clear_widgets()
         self._personality_cards(st["result"], into=self.q_out)
         Clock.schedule_once(lambda *_: self.scroll.scroll_to(self.q_out, padding=dp(10)), 0.15)  # show the answer
@@ -1515,6 +1543,19 @@ class AstroApp(App):
             for ln in lines:
                 c.add_widget(Txt("• " + ln["text"], size=14))
             add(c)
+        b = r.get("body")
+        if b:
+            c = Card(spacing=dp(8))
+            c.add_widget(Row(Icon("heart-outline", size=20, color=T.ACCENT, box=dp(26)),
+                             Txt("Body tendencies", size=17, bold=True), height=dp(30)))
+            for ln in b["lines"]:
+                c.add_widget(Txt("• " + ln["text"], size=14))
+            c.add_widget(Txt(b["note"], size=12, color=T.MUTED))
+            srcs = list(dict.fromkeys(s for ln in b["lines"] for s in ln["source"]))
+            c.add_widget(Txt("Sources: " + "; ".join(srcs), size=11, color=T.FAINT))
+            add(c)
+        elif into is not None:
+            add(Txt("Pick the Moon's nakshatra too for body tendencies.", size=12, color=T.FAINT))
         add(Txt(r["note"], size=11, color=T.FAINT))
 
     # ---------------------------------------------------------------- lagna report, doshas, yogas

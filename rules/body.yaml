@@ -1,0 +1,122 @@
+# Body tendencies from the nakshatras (the Moon's, and the rising degree's when the chart is known). Own words.
+# Tendencies only: never a diagnosis, and no medicine, food or treatment advice. The lagna report's own
+# Physical line leads, and any line that would say the opposite of it becomes one blend line instead.
+version: 1
+sources:
+  BPHS3: "Humours of the planets, BPHS ch. 3 (Sun and Mars bilious; Moon and Venus windy and phlegmatic; Mercury all three; Jupiter phlegmatic; Saturn windy); Rahu taken like Saturn and Ketu like Mars, as the classical saying goes"
+  CH8: "Body types (prakriti), Charaka Samhita, Vimana Sthana 8.96-98"
+  AH11: "Signs that a humour has risen, Ashtanga Hridaya, Sutra Sthana 11.5-7 (also Sushruta, Sutra Sthana 15)"
+  V29: "The 27 nakshatras and the birth-star personality (Astro Arun Pandit, 10 Dec 2024)"
+  V30: "Nakshatra secrets part 1 (Astro Arun Pandit, 18 Oct 2025)"
+  V31: "Nakshatra secrets part 3 (Astro Arun Pandit, 4 Nov 2025)"
+  LAG: "Lagna report, Physical (rules/report.yaml)"
+  RULE: "Engine rule: a nakshatra takes the humour of its Vimshottari lord (BPHS ch. 46 lords, ch. 3 humours)"
+# How each factor is named in the lines. The Moon's nakshatra is the birth star he reads health from (V29 1:43-2:55);
+# the rising degree's nakshatra speaks for the body itself, as the 1st house is the body (BPHS ch. 11).
+note: "Tendencies from the classical body types and the nakshatra teaching, not a medical reading."
+humour:   # planet -> humours (BPHS3)
+  Sun: [pitta]
+  Moon: [vata, kapha]
+  Mars: [pitta]
+  Mercury: [vata, pitta, kapha]
+  Jupiter: [kapha]
+  Venus: [kapha, vata]
+  Saturn: [vata]
+  Rahu: [vata]
+  Ketu: [pitta]
+# Body axes: a line on one pole never stands as a plain line beside the rising sign's opposite pole.
+axes:
+  frame:
+    light: {label: "a light frame", lagna: "a light or lean build", nak: "a light, wiry frame"}
+    sturdy: {label: "a sturdy frame", lagna: "a solid, well-set build", nak: "a sturdy, well-built frame"}
+    blend: "Your build follows your rising sign ({lagna} rising): {lagna_side}. The {dosha} leaning of your nakshatra ({who}) shows more in how the body feels than in how it looks."
+  heat:
+    hot: {label: "running warm", lagna: "runs warm", nak: "leans warm"}
+    cool: {label: "feeling the cold", lagna: "feels the cold", nak: "leans to feeling the cold"}
+    blend: "Your rising sign ({lagna} rising) {lagna_side}, while your nakshatra ({who}) {nak_side}: the body can swing between the two with the season and the pace of life."
+# What each humour's body type looks like (CH8) and the first signs when it rises (AH11). Each trait is one clause.
+types:
+  vata:
+    label: "Vata, the air nature"
+    traits:
+      - {t: "a light, wiry frame", x: frame.light}
+      - {t: "dry skin and hair"}
+      - {t: "a low tolerance for cold", x: heat.cool}
+      - {t: "light or broken sleep"}
+      - {t: "quick, restless movement"}
+      - {t: "joints that crack or click easily"}
+    rises: "When the air nature gets out of balance, gas, bloating, dryness and stiff or aching joints tend to be the first signs."
+  pitta:
+    label: "Pitta, the fire nature"
+    traits:
+      - {t: "a warm body that sweats easily", x: heat.hot}
+      - {t: "quick hunger and thirst"}
+      - {t: "warm, soft skin that may show moles, freckles or spots"}
+      - {t: "hair that may grey or thin early"}
+    rises: "When the fire nature gets out of balance, a burning feeling, strong thirst and hunger, and shorter sleep tend to be the first signs."
+  kapha:
+    label: "Kapha, the water and earth nature"
+    traits:
+      - {t: "a sturdy, well-built frame with good stamina", x: frame.sturdy}
+      - {t: "smooth skin and thick hair"}
+      - {t: "slow, steady movement"}
+      - {t: "deep, long sleep"}
+    rises: "When the water nature gets out of balance, heaviness, sluggishness, extra sleep and easy weight gain tend to be the first signs."
+  vata_kapha:
+    label: "a mix of Vata and Kapha, the air and water natures"
+    traits:
+      - {t: "a low tolerance for cold", x: heat.cool}
+      - {t: "a frame that can be slight when young and fuller later"}
+      - {t: "sleep and digestion that follow daily habit closely"}
+    rises: "When this mix gets out of balance, cold, congestion and slow digestion tend to be the first signs."
+  all_three:
+    label: "all three natures in balance"
+    traits:
+      - {t: "a body that follows whichever nature daily habits feed most"}
+      - {t: "an easy adjustment to heat and cold"}
+    rises: null
+# The rising sign's own Physical and Health lines (rules/report.yaml), tagged on the same axes. `phrase` must stay
+# in the report's text, so a change there shows up in the tests.
+lagna:
+  Aries: {phrase: "Runs hot", x: heat.hot}
+  Taurus: {phrase: "Steady, well-set build", x: frame.sturdy}
+  Gemini: {phrase: "Light, lively frame", x: frame.light}
+  Cancer: {phrase: "the body holds water easily", x: frame.sturdy}
+  Leo: {phrase: "broad chest or shoulders", x: frame.sturdy}
+  Virgo: {phrase: "slim or well-kept build", x: frame.light}
+  Libra: {phrase: null}
+  Scorpio: {phrase: "Strong, compact build", x: frame.sturdy}
+  Sagittarius: {phrase: "Tall or well-built", x: frame.sturdy}
+  Capricorn: {phrase: "Lean or bony frame", x: frame.light}
+  Aquarius: {phrase: null}
+  Pisces: {phrase: null}
+# His points on the body for each birth star, own words, tendencies only (V29 unless marked). Nakshatras where he
+# gives no body point are left empty, so nothing is said.
+nakshatra:
+  Ashwini: {t: "Legs and feet are the area to watch for knocks and injuries, more so around ages 24 to 28.", src: "V29 3:03-6:02"}
+  Bharani: {t: "Coughs and colds come easily.", src: "V29 6:08-8:52"}
+  Krittika: {t: "Teeth and skin (spots and pimples) are the areas to watch.", src: "V29 9:00-10:53"}
+  Rohini: {}
+  Mrigashira: {t: "Blood, digestion and the thyroid are the areas to watch.", src: "V29 13:03-14:49"}
+  Ardra: {t: "Large, striking eyes; breathing, blood pressure and stress are the areas to watch.", src: "V29 14:57-16:19, V30 37:48-43:14"}
+  Punarvasu: {}
+  Pushya: {t: "Headaches of the migraine kind, coughs and winter colds come easily.", src: "V29 17:40-19:20"}
+  Ashlesha: {t: "The eyes want care, and glasses may come early.", src: "V29 19:28-20:44"}
+  Magha: {}
+  Purva Phalguni: {}
+  Uttara Phalguni: {t: "The body runs warm.", x: heat.hot, src: "V29 23:50-24:47"}
+  Hasta: {t: "The heart wants care after 40.", src: "V29 24:54-26:57"}
+  Chitra: {}
+  Swati: {}
+  Vishakha: {t: "Looks younger than their age; kidneys and liver are the areas to watch.", src: "V29 31:06-32:37"}
+  Anuradha: {}
+  Jyeshtha: {}
+  Mula: {t: "The stomach is the area to watch.", src: "V29 35:45-36:49"}
+  Purva Ashadha: {t: "Often a lean, tall build with long fingers; thighs and lungs are the areas to watch.", x: frame.light, src: "V31 11:01-18:52"}
+  Uttara Ashadha: {}
+  Shravana: {t: "Breathing is the area to watch.", src: "V29 39:16-40:37"}
+  Dhanishta: {}
+  Shatabhisha: {t: "Knocks and fractures in childhood are noted for this star.", src: "V29 42:16-44:13"}
+  Purva Bhadrapada: {}
+  Uttara Bhadrapada: {t: "Breathing is the area to watch.", src: "V29 45:04-45:45"}
+  Revati: {}
